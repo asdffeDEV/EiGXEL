@@ -12,7 +12,7 @@ const walk = (room: Joined, steps: number, from = 1) => {
 };
 
 it("ไม่มีเซสชันเข้าห้องไม่ได้", async () => {
-  await expect(game.sdk().join("town")).rejects.toThrow();
+  await expect(game.sdk().join("town")).rejects.toMatchObject({ code: 401 });
   await expect(game.sdk("fake").join("town")).rejects.toThrow();
 });
 

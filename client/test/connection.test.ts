@@ -1,0 +1,92 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { type GameRoom, Connection, type Status, closeAction } from "../src/net/connection.ts";
+
+function signal<A extends unknown[]>() {
+  const listeners: ((...args: A) => void)[] = [];
+  return Object.assign((cb: (...args: A) => void) => { listeners.push(cb); }, {
+    emit: (...args: A) => listeners.forEach((l) => l(...args)),
+  });
+}
+const fakeRoom = () => ({ onDrop: signal<[]>(), onReconnect: signal<[]>(), onLeave: signal<[number]>(), leave: vi.fn(async () => 4000) });
+type FakeRoom = ReturnType<typeof fakeRoom>;
+
+let rooms: FakeRoom[];
+let statuses: Status[];
+const wait = vi.fn(async () => {});
+const join = vi.fn<() => Promise<GameRoom>>();
+let connection: Connection;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  rooms = [];
+  statuses = [];
+  wait.mockClear();
+  join.mockReset().mockImplementation(async () => { const r = fakeRoom(); rooms.push(r); return r as unknown as GameRoom; });
+  connection = new Connection(join, wait);
+  connection.onStatus((s) => statuses.push(s));
+});
+afterEach(() => { vi.useRealTimers(); });
+
+it("แปลรหัสปิดเป็นการกระทำ", () => {
+  expect([4100, 4101, 4102, 1006, 1001, 4001].map(closeAction)).toEqual(["replaced", "idle", "banned", "rejoin", "rejoin", "rejoin"]);
+});
+
+it("เข้าเกมแล้ว online และหลุดชั่วคราวแล้วกลับมา", async () => {
+  await connection.start();
+  rooms[0]!.onDrop.emit();
+  rooms[0]!.onReconnect.emit();
+  expect(statuses).toEqual(["connecting", "online", "reconnecting", "online"]);
+});
+
+it.each([[4100, "replaced"], [4101, "idle"], [4102, "banned"]] as const)("รหัส %i ไม่ต่อใหม่เองจนกว่าผู้ใช้สั่ง", async (code, status) => {
+  await connection.start();
+  rooms[0]!.onLeave.emit(code);
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(join).toHaveBeenCalledTimes(1);
+  expect(statuses.at(-1)).toBe(status);
+  await connection.start();
+  expect(statuses.at(-1)).toBe("online");
+});
+
+it("เซิร์ฟเวอร์รีสตาร์ตแล้วรอให้พร้อมก่อนเข้าใหม่", async () => {
+  await connection.start();
+  let ready!: () => void;
+  wait.mockImplementationOnce(() => new Promise<void>((r) => { ready = r; }));
+  rooms[0]!.onLeave.emit(4001);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(1);
+  ready();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(statuses.at(-1)).toBe("online");
+});
+
+it("เข้าไม่สำเร็จให้เว้น 1, 2, 4, 8, 10, 10 วินาที", async () => {
+  join.mockRejectedValue(new Error("เน็ตหลุด"));
+  void connection.start();
+  await vi.advanceTimersByTimeAsync(0);
+  let calls = 1;
+  for (const seconds of [1, 2, 4, 8, 10, 10]) {
+    await vi.advanceTimersByTimeAsync(seconds * 1000 - 1);
+    expect(join).toHaveBeenCalledTimes(calls);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(join).toHaveBeenCalledTimes(++calls);
+  }
+});
+
+it("เซสชันหมดอายุแล้วหยุดและให้ล็อกอินใหม่", async () => {
+  join.mockRejectedValue(Object.assign(new Error("กรุณาเข้าสู่ระบบ"), { code: 401 }));
+  await connection.start();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(1);
+  expect(statuses.at(-1)).toBe("signed_out");
+});
+
+it("ออกเองแล้วไม่ต่อใหม่ และกดเริ่มซ้ำไม่เข้าห้องซ้อน", async () => {
+  await Promise.all([connection.start(), connection.start()]);
+  expect(join).toHaveBeenCalledTimes(1);
+  await connection.stop();
+  rooms[0]!.onLeave.emit(4000);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(1);
+});

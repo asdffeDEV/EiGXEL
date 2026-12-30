@@ -1,3 +1,5 @@
+import { join, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import { type Server, defineRoom, defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
 import express, { type Application, type NextFunction, type Request, type Response } from "express";
@@ -12,6 +14,8 @@ export interface ExpressDeps {
   accounts: Accounts;
   production: boolean;
   isReady: () => boolean;
+  /** โฟลเดอร์หน้าเว็บที่ build แล้ว */
+  webDir?: string;
 }
 
 export function configureExpress(app: Application, deps: ExpressDeps): void {
@@ -29,6 +33,19 @@ export function configureExpress(app: Application, deps: ExpressDeps): void {
   app.use("/api", (error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     res.status(error.status ?? 500).json({ error: "ข้อมูลไม่ถูกต้อง" });
   });
+
+  if (deps.webDir) {
+    const hashedDir = join(deps.webDir, "assets") + sep;
+    app.use(express.static(deps.webDir, {
+      cacheControl: false,
+      setHeaders: (res, path) => {
+        // Vite ใส่ hash ในชื่อไฟล์ที่ /assets เท่านั้น ที่เหลือต้องถามเซิร์ฟเวอร์ทุกครั้ง
+        res.setHeader("cache-control", path.startsWith(hashedDir) ? "public, max-age=31536000, immutable" : "no-cache");
+        res.setHeader("x-content-type-options", "nosniff");
+        res.setHeader("x-frame-options", "DENY");
+      },
+    }));
+  }
 }
 
 export interface Services {
@@ -51,6 +68,7 @@ export function createGameServer(services: Services, options: { gracefullyShutdo
       accounts: services.accounts,
       production: services.config.production,
       isReady: () => TownRoom.current !== undefined,
+      webDir: services.config.production ? fileURLToPath(new URL("../../client/dist", import.meta.url)) : undefined,
     }),
   });
   server.onBeforeShutdown(async () => {

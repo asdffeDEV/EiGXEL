@@ -1,0 +1,81 @@
+import type { Room } from "@colyseus/sdk";
+import { CLOSE } from "@mmo/shared";
+
+export interface PlayerView { name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean }
+export type TownView = { players: Map<string, PlayerView> };
+export type GameRoom = Room<any, TownView>;
+
+export type CloseAction = "rejoin" | "replaced" | "idle" | "banned";
+export type Status = "connecting" | "online" | "reconnecting" | "replaced" | "idle" | "banned" | "signed_out";
+
+const MAX_DELAY_MS = 10_000;
+
+export function closeAction(code: number): CloseAction {
+  if (code === CLOSE.REPLACED) return "replaced";
+  if (code === CLOSE.IDLE) return "idle";
+  if (code === CLOSE.BANNED) return "banned";
+  return "rejoin";
+}
+
+/** ดูแลการเข้าห้องและต่อใหม่ โดยหยุดเมื่อเซิร์ฟเวอร์ตั้งใจให้ออก */
+export class Connection {
+  private roomListeners: ((room: GameRoom) => void)[] = [];
+  private statusListeners: ((status: Status, detail?: string) => void)[] = [];
+  private room: GameRoom | undefined;
+  private starting: Promise<void> | undefined;
+  private stopped = false;
+
+  constructor(private readonly join: () => Promise<GameRoom>, private readonly wait: () => Promise<void>) {}
+
+  onRoom(cb: (room: GameRoom) => void): void { this.roomListeners.push(cb); }
+  onStatus(cb: (status: Status, detail?: string) => void): void { this.statusListeners.push(cb); }
+
+  start(): Promise<void> {
+    this.stopped = false;
+    return this.run("connecting");
+  }
+
+  async stop(): Promise<void> {
+    this.stopped = true;
+    await this.room?.leave();
+  }
+
+  private run(status: Status): Promise<void> {
+    return (this.starting ??= this.connect(status).finally(() => { this.starting = undefined; }));
+  }
+
+  private async connect(status: Status): Promise<void> {
+    this.setStatus(status);
+    for (let delay = 1000; !this.stopped; delay = Math.min(delay * 2, MAX_DELAY_MS)) {
+      try {
+        await this.wait();
+        this.useRoom(await this.join());
+        return;
+      } catch (error) {
+        const { code, message } = error as { code?: number; message: string };
+        if (code === 401) return this.setStatus("signed_out");
+        this.setStatus(status, code === 503 ? message : undefined);
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  private useRoom(room: GameRoom): void {
+    this.room = room;
+    room.onDrop(() => this.setStatus("reconnecting"));
+    room.onReconnect(() => this.setStatus("online"));
+    room.onLeave((code) => {
+      if (this.stopped || this.room !== room) return;
+      this.room = undefined;
+      const action = closeAction(code);
+      if (action === "rejoin") void this.run("reconnecting");
+      else this.setStatus(action);
+    });
+    for (const listener of this.roomListeners) listener(room);
+    this.setStatus("online");
+  }
+
+  private setStatus(status: Status, detail?: string): void {
+    for (const listener of this.statusListeners) listener(status, detail);
+  }
+}
