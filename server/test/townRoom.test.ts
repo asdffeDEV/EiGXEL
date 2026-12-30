@@ -99,6 +99,22 @@ it("เน็ตหลุดแล้วต่อกลับเป็นตั�
   await vi.waitFor(() => expect(me(room)).toMatchObject({ online: true, lastSeq: 2 }));
 });
 
+it("ปิดหน้าเว็บกลางคันขณะเข้าห้อง ไม่ทิ้งตัวค้างและเซิร์ฟเวอร์ไม่ผิดพลาด", async () => {
+  const { token } = await game.signUp("nari");
+  const reservation = await fetch(`${game.url}/matchmake/join/town`, {
+    method: "POST", headers: { "content-type": "application/json", cookie: `sid=${token}` }, body: "{}",
+  }).then((r) => r.json()) as { sessionId: string; processId: string; roomId: string };
+  const { processId, roomId, sessionId } = reservation;
+  const socket = new WebSocket(`${game.url.replace("http", "ws")}/${processId}/${roomId}?sessionId=${sessionId}`);
+  await vi.waitFor(() => expect(game.room().seats.has(sessionId)).toBe(true));
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  cutNetwork(sessionId);
+  await vi.waitFor(() => expect(game.room().seats.has(sessionId)).toBe(false));
+  socket.close();
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+});
+
 it("ไม่มีการกระทำนานเกินกำหนดถูกตัดด้วยรหัส IDLE", async () => {
   const room = await game.join((await game.signUp("nari")).token);
   const code = closed(room);

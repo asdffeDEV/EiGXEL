@@ -1,11 +1,15 @@
 import { ColyseusSDK } from "@colyseus/sdk";
+import { type ChatEvent, TOWN } from "@mmo/shared";
 import { Keyboard } from "./game/keyboard.ts";
 import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
 import { Connection, type GameRoom } from "./net/connection.ts";
 import "./style.css";
 import { showAuthScreen } from "./ui/authScreen.ts";
+import { ChatBox } from "./ui/chatBox.ts";
+import { Hud } from "./ui/hud.ts";
 import { Overlay, WAKING } from "./ui/overlay.ts";
+import { openSettings } from "./ui/settings.ts";
 
 const ui = document.querySelector<HTMLElement>("#ui")!;
 // ตอน dev หน้าเว็บอยู่คนละพอร์ตกับเซิร์ฟเวอร์เกม
@@ -25,12 +29,32 @@ async function main() {
   await waitForServer(() => overlay.message(WAKING));
   const me = await api.me();
   overlay.hide();
-  if (!me) await showAuthScreen(ui);
+  const { username } = me ?? (await showAuthScreen(ui));
 
   const keyboard = new Keyboard(window);
   const scene = await startGame(document.querySelector<HTMLElement>("#game")!, keyboard);
-  connection.onRoom((room) => scene.useRoom(room));
-  connection.onStatus((status) => { scene.online = status === "online"; });
+  let currentRoom: GameRoom | undefined;
+  const chat = new ChatBox(ui, (text) => currentRoom?.send("chat", { text }), (typing) => { keyboard.enabled = !typing; });
+  const hud = new Hud(ui, TOWN.name, async () => {
+    chat.available = keyboard.enabled = false;
+    await openSettings(ui, username, async () => {
+      await api.logout();
+      await connection.stop();
+      location.reload();
+    });
+    chat.available = scene.online;
+    keyboard.enabled = true;
+  });
+  connection.onRoom((room) => {
+    currentRoom = room;
+    scene.useRoom(room);
+    room.onMessage("chat", (event: ChatEvent) => chat.add(event));
+    room.onStateChange((state) => hud.setOnline([...state.players.values()].filter((p) => p.online).length));
+  });
+  connection.onStatus((status) => {
+    scene.online = chat.available = status === "online";
+    if (status !== "online") chat.close();
+  });
   if (import.meta.env.VITE_E2E) Object.assign(window, { __game: scene });
   await connection.start();
 }

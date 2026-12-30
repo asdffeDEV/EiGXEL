@@ -8,7 +8,10 @@ const PORT = 2600;
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
-  use: { baseURL: `http://localhost:${PORT}`, viewport: { width: 1280, height: 720 }, locale: "th-TH", trace: "retain-on-failure" },
+  fullyParallel: true,
+  workers: 2,
+  expect: { timeout: 20_000 }, // เบราว์เซอร์ทดสอบวาดภาพด้วย CPU จึงเริ่มช้า
+  use: { actionTimeout: 10_000, baseURL: `http://localhost:${PORT}`, viewport: { width: 800, height: 600 }, locale: "th-TH", trace: "retain-on-failure" },
   webServer: {
     command: "npm run build && npm start",
     url: `http://localhost:${PORT}/healthz`,

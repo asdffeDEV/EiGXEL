@@ -96,7 +96,10 @@ export class TownRoom extends Room<{ state: TownState }> {
     const lostNetwork = code === CloseCode.ABNORMAL_CLOSURE || code === CloseCode.GOING_AWAY || code === CloseCode.NO_STATUS_RECEIVED;
     if (!seat || !lostNetwork) return;
     seat.player.online = false;
-    seat.reconnection = this.allowReconnection(client, RECONNECT_SECONDS);
+    const reconnection = this.allowReconnection(client, RECONNECT_SECONDS);
+    // หลุดก่อนเข้าห้องเสร็จหรือห้องกำลังปิด จะได้ Promise ที่ล้มเหลวทันที แล้ว onLeave ถูกเรียกตามมาเอง
+    reconnection.catch(() => {});
+    if ("reject" in reconnection) seat.reconnection = reconnection;
   }
 
   onReconnect(client: Client): void {

@@ -35,7 +35,7 @@ export function sendError(res: Response, error: unknown): void {
 export function authRoutes({ accounts, production }: { accounts: Accounts; production: boolean }): Router {
   const router = Router();
   const attempts = new RateLimiter(20, 15 * MINUTE);
-  const registrations = new RateLimiter(5, 60 * MINUTE);
+  const registrations = new RateLimiter(production ? 5 : 100, 60 * MINUTE);
   const cookieOptions = { httpOnly: true, sameSite: "lax", secure: production, path: "/" } as const;
 
   // Render อยู่หลัง Cloudflare ซึ่งเขียนทับ header นี้เสมอ

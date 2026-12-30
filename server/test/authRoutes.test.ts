@@ -77,6 +77,8 @@ it("ล็อกอินผิดครั้งที่ 21 ถูกจำก
 });
 
 it("สมัครสำเร็จได้ 5 บัญชีต่อชั่วโมงต่อ IP", async () => {
+  await new Promise((r) => http.close(r));
+  await serve(true);
   const statuses = [];
   for (let i = 0; i < 6; i++) statuses.push((await post("/api/register", { username: `user${i}`, password: PW })).status);
   expect(statuses).toEqual([201, 201, 201, 201, 201, 429]);

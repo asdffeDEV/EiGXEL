@@ -1,0 +1,81 @@
+import { type Browser, type Page, expect, test } from "@playwright/test";
+
+type Position = { x: number; y: number };
+const position = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __game?: { serverPosition(): Position | undefined } }).__game?.serverPosition());
+
+// ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
+test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
+
+async function enter(browser: Browser, name: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/");
+  await page.getByRole("button", { name: "สมัคร" }).click();
+  await page.getByLabel("ชื่อ").fill(name);
+  await page.getByLabel("รหัสผ่าน").fill("password1");
+  await page.getByRole("button", { name: "สมัครและเข้าเกม" }).click();
+  await expect.poll(() => position(page)).toBeTruthy();
+  return page;
+}
+async function say(page: Page, text: string) {
+  await page.keyboard.press("Enter");
+  await page.getByLabel("ข้อความแชต").fill(text);
+  await page.keyboard.press("Enter");
+}
+
+test("สองคนแชตกัน และข้อความเป็นข้อความล้วน", async ({ browser }) => {
+  const [a, b] = await Promise.all([enter(browser, "อาทิตย์"), enter(browser, "bob")]);
+  await expect(a.getByText(/ออนไลน์ [2-9] คน/)).toBeVisible();
+  await say(a, "สวัสดี");
+  await expect(b.getByRole("log")).toContainText("อาทิตย์: สวัสดี");
+  await a.waitForTimeout(1100);
+  const html = "<img src=x onerror=alert(1)>";
+  await say(a, html);
+  await expect(b.getByRole("log")).toContainText(html);
+  await expect(b.getByRole("log").locator("img")).toHaveCount(0);
+});
+
+test("พิมพ์แชตแล้วตัวไม่เดิน เดินแล้วรีเฟรชยังอยู่ที่เดิม", async ({ browser }) => {
+  const page = await enter(browser, "walker");
+  const start = (await position(page))!;
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("ข้อความแชต")).toBeFocused();
+  for (const key of ["KeyW", "KeyA", "KeyD"]) { await page.keyboard.down(key); await page.waitForTimeout(200); await page.keyboard.up(key); }
+  expect(await position(page)).toEqual(start);
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.down("KeyD");
+  await expect.poll(async () => (await position(page))!.x).toBeGreaterThan(start.x + 30);
+  await page.keyboard.up("KeyD");
+  await page.waitForTimeout(500);
+  const before = (await position(page))!;
+  await page.reload();
+  await expect.poll(() => position(page)).toBeTruthy();
+  const after = (await position(page))!;
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThanOrEqual(4);
+});
+
+test("เปิดแท็บซ้อน แท็บเก่าหยุดและกลับมาเล่นได้", async ({ browser }) => {
+  const first = await enter(browser, "twotabs");
+  const second = await first.context().newPage();
+  await second.goto("/");
+  await expect.poll(() => position(second)).toBeTruthy();
+  await expect(first.getByText("บัญชีนี้ถูกเปิดจากที่อื่น")).toBeVisible();
+  await first.getByRole("button", { name: "เล่นที่นี่" }).click();
+  await expect(second.getByText("บัญชีนี้ถูกเปิดจากที่อื่น")).toBeVisible();
+  await expect(first.getByText("บัญชีนี้ถูกเปิดจากที่อื่น")).toBeHidden();
+});
+
+test("เปลี่ยนรหัสผ่าน ออกจากระบบ แล้วเข้าใหม่", async ({ browser }) => {
+  const page = await enter(browser, "settings");
+  await page.getByRole("button", { name: "ตั้งค่า" }).click();
+  await page.getByLabel("รหัสผ่านปัจจุบัน").fill("password1");
+  await page.getByLabel("รหัสผ่านใหม่").fill("password2");
+  await page.getByRole("button", { name: "เปลี่ยนรหัสผ่าน" }).click();
+  await expect(page.getByText("เปลี่ยนรหัสผ่านแล้ว")).toBeVisible();
+  await page.getByRole("button", { name: "ออกจากระบบ" }).click();
+  await page.getByLabel("ชื่อ").fill("settings");
+  await page.getByLabel("รหัสผ่าน").fill("password2");
+  await page.getByRole("button", { name: "เข้าเกม" }).click();
+  await expect.poll(() => position(page)).toBeTruthy();
+});
