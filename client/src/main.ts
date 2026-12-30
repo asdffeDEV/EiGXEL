@@ -1,4 +1,6 @@
 import { ColyseusSDK } from "@colyseus/sdk";
+import { Keyboard } from "./game/keyboard.ts";
+import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
 import { Connection, type GameRoom } from "./net/connection.ts";
 import "./style.css";
@@ -24,6 +26,12 @@ async function main() {
   const me = await api.me();
   overlay.hide();
   if (!me) await showAuthScreen(ui);
+
+  const keyboard = new Keyboard(window);
+  const scene = await startGame(document.querySelector<HTMLElement>("#game")!, keyboard);
+  connection.onRoom((room) => scene.useRoom(room));
+  connection.onStatus((status) => { scene.online = status === "online"; });
+  if (import.meta.env.VITE_E2E) Object.assign(window, { __game: scene });
   await connection.start();
 }
 

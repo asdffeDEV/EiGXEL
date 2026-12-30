@@ -68,7 +68,7 @@ export function createGameServer(services: Services, options: { gracefullyShutdo
       accounts: services.accounts,
       production: services.config.production,
       isReady: () => TownRoom.current !== undefined,
-      webDir: services.config.production ? fileURLToPath(new URL("../../client/dist", import.meta.url)) : undefined,
+      webDir: fileURLToPath(new URL("../../client/dist", import.meta.url)),
     }),
   });
   server.onBeforeShutdown(async () => {

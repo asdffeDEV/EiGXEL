@@ -1,0 +1,20 @@
+import * as Phaser from "phaser";
+import type { Keyboard } from "./keyboard.ts";
+import { TownScene } from "./TownScene.ts";
+
+export async function startGame(parent: HTMLElement, keyboard: Keyboard): Promise<TownScene> {
+  const scene = new TownScene(keyboard);
+  new Phaser.Game({
+    type: Phaser.AUTO,
+    parent,
+    backgroundColor: "#1d2b26",
+    pixelArt: true,
+    scale: { mode: Phaser.Scale.RESIZE },
+    input: { keyboard: false, mouse: false, touch: false },
+    audio: { noAudio: true },
+    banner: false,
+    scene,
+  });
+  await scene.created;
+  return scene;
+}
