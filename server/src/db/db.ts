@@ -18,9 +18,10 @@ export function openDb(config: Config): Promise<Db> {
   return openPglite(process.env.PGLITE_DIR ?? fileURLToPath(new URL("../../../.data/pglite", import.meta.url)));
 }
 
-export async function openMemoryDb(): Promise<Db> {
+/** สำหรับเทสต์ */
+export async function openMemoryDb(snapshot?: Blob): Promise<Db> {
   const { PGlite } = await import("@electric-sql/pglite");
-  return pgliteDb(await PGlite.create());
+  return pgliteDb(await PGlite.create({ loadDataDir: snapshot }));
 }
 
 export function createPool(url: string): pg.Pool {
