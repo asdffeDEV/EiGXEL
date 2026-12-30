@@ -1,0 +1,19 @@
+import { expect, it } from "vitest";
+import { loadConfig } from "../src/config.ts";
+
+it("ค่าเริ่มต้นตอน dev", () => {
+  expect(loadConfig({})).toEqual({ port: 2567, production: false, databaseUrl: undefined, adminUsername: undefined });
+});
+
+it("production ต้องมี DATABASE_URL", () => {
+  expect(() => loadConfig({ NODE_ENV: "production" })).toThrow("DATABASE_URL");
+});
+
+it("ห้ามใช้ฐานข้อมูลจริงในเครื่องพัฒนา", () => {
+  expect(() => loadConfig({ DATABASE_URL: "postgres://x" })).toThrow("ห้ามใช้ฐานข้อมูลจริง");
+});
+
+it("production อ่านค่าครบ", () => {
+  expect(loadConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x", PORT: "10000", ADMIN_USERNAME: " nari " }))
+    .toEqual({ port: 10000, production: true, databaseUrl: "postgres://x", adminUsername: "nari" });
+});
