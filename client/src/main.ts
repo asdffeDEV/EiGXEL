@@ -15,9 +15,11 @@ const ui = document.querySelector<HTMLElement>("#ui")!;
 // ตอน dev หน้าเว็บอยู่คนละพอร์ตกับเซิร์ฟเวอร์เกม
 const sdk = new ColyseusSDK(import.meta.env.DEV ? `http://${location.hostname}:2567` : location.origin);
 
+const tab = crypto.getRandomValues(new Uint32Array(2)).join("-");
+
 const overlay = new Overlay(ui, () => void connection.start());
 const connection = new Connection(
-  () => sdk.join("town") as Promise<GameRoom>,
+  (auto) => sdk.join("town", { tab, auto }) as Promise<GameRoom>,
   () => waitForServer(() => overlay.message(WAKING)),
 );
 connection.onStatus((status, detail) => {

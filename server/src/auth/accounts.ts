@@ -43,6 +43,8 @@ function checkPassword(password: string): void {
   }
 }
 
+const MAX_SESSIONS = 10;
+
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
 type AccountRow = { id: string; username: string; username_key: string; password_hash: string; banned: boolean; muted_until: Date | null };
@@ -148,6 +150,8 @@ export class Accounts {
     const token = randomBytes(32).toString("base64url");
     await db.query("insert into sessions (token_hash, account_id, expires_at) values ($1, $2, now() + $3 * interval '1 day')",
       [hashToken(token), accountId, SESSION_DAYS]);
+    await db.query(`delete from sessions where token_hash in (
+      select token_hash from sessions where account_id = $1 order by expires_at desc offset $2)`, [accountId, MAX_SESSIONS]);
     return token;
   }
 

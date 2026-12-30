@@ -76,6 +76,14 @@ it("ล็อกอินผิดครั้งที่ 21 ถูกจำก
   expect(statuses.filter((s) => s === 429)).toHaveLength(1);
 });
 
+it("ล็อกอินสำเร็จรัวๆ ก็มีเพดาน 60 ครั้งต่อ 15 นาที", async () => {
+  await post("/api/register", { username: "nari", password: PW });
+  const statuses: number[] = [];
+  for (let i = 0; i < 60; i++) statuses.push((await post("/api/login", { username: "nari", password: PW })).status);
+  expect(statuses.filter((s) => s === 200)).toHaveLength(59); // การสมัครนับเป็นครั้งแรก
+  expect(statuses.at(-1)).toBe(429);
+});
+
 it("สมัครสำเร็จได้ 5 บัญชีต่อชั่วโมงต่อ IP", async () => {
   await new Promise((r) => http.close(r));
   await serve(true);

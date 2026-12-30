@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { CLOSE, IDLE_MS, TOWN } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
@@ -87,6 +88,42 @@ it("เน็ตหลุดแล้วยังเห็นตัวแบบ�
     expect(watcher.state.players.has(id)).toBe(false);
     expect(watcher.state.players.size).toBe(2);
   });
+});
+
+it("แท็บเก่าที่ถูกแทนตอนออฟไลน์ ต่อใหม่เองแล้วไม่แย่งที่กลับ แต่ผู้ใช้กดเองได้", async () => {
+  const { token } = await game.signUp("nari");
+  const old = await game.join(token, { tab: "old" });
+  old.reconnection.enabled = false;
+  cutNetwork(old.sessionId);
+  const current = await game.join(token, { tab: "new" });
+  await expect(game.sdk(token).join("town", { tab: "old", auto: true })).rejects.toMatchObject({ code: CLOSE.REPLACED });
+  expect([...game.room().seats.keys()]).toEqual([current.sessionId]);
+  const replaced = closed(current);
+  await game.join(token, { tab: "old" });
+  expect(await replaced).toBe(CLOSE.REPLACED);
+});
+
+it("แท็บเดิมต่อใหม่เองแทนที่นั่งค้างของตัวเองได้", async () => {
+  const { token } = await game.signUp("nari");
+  await game.join(token, { tab: "same" });
+  const again = await game.join(token, { tab: "same", auto: true });
+  expect(again.state.players.size).toBe(1);
+});
+
+it("โหลดตัวละครไม่สำเร็จ เข้าไม่ได้ และ log ไม่มีโทเคน", async () => {
+  const { token } = await game.signUp("nari");
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  const load = vi.spyOn(game.services.saver, "load").mockRejectedValue(new Error("ฐานข้อมูลหลับ"));
+  try {
+    await expect(game.sdk(token).join("town")).rejects.toThrow();
+    const output = inspect(errors.mock.calls, { depth: 10 });
+    expect(output).toContain("ฐานข้อมูลหลับ");
+    expect(output).not.toContain(token);
+    expect(game.room().seats.size).toBe(0);
+  } finally {
+    load.mockRestore();
+    errors.mockRestore();
+  }
 });
 
 it("เน็ตหลุดแล้วต่อกลับเป็นตัวเดิม และยังเดินต่อได้", async () => {

@@ -24,24 +24,31 @@ export async function openMemoryDb(snapshot?: Blob): Promise<Db> {
   return pgliteDb(await PGlite.create({ loadDataDir: snapshot }));
 }
 
-export function createPool(url: string): pg.Pool {
+export function createPool(url: string, options: pg.PoolConfig = {}): pg.Pool {
   const pool = new pg.Pool({
     connectionString: url,
     max: 5,
     idleTimeoutMillis: 10_000,
     connectionTimeoutMillis: 10_000,
+    // สายที่เงียบไปโดยไม่ตัดจะค้างตลอด ทำให้เซฟรอบถัดไปไม่ได้ทำงาน
+    query_timeout: 10_000,
+    keepAlive: true,
+    ...options,
   });
   // ฐานข้อมูลแบบฟรีหลับแล้วตัดการเชื่อมต่อที่ว่างอยู่ ถ้าไม่รับ event นี้ process จะล่ม
   pool.on("error", (error) => console.error("การเชื่อมต่อฐานข้อมูลหลุด:", error.message));
   return pool;
 }
 
-function pgDb(pool: pg.Pool): Db {
+export function pgDb(pool: pg.Pool): Db {
   return {
     query: async <T>(sql: string, params?: unknown[]) => (await pool.query(sql, params)).rows as T[],
     async transaction(fn) {
       const client = await pool.connect();
       let broken: Error | undefined;
+      // pool เลิกฟัง error ของสายที่ถูกยืมไป ถ้าไม่ฟังเอง สายหลุดแล้ว process จะล่ม
+      const onError = (error: Error) => { broken = error; };
+      client.on("error", onError);
       try {
         await client.query("begin");
         const result = await fn({
@@ -54,6 +61,7 @@ function pgDb(pool: pg.Pool): Db {
         throw error;
       } finally {
         client.release(broken);
+        client.off("error", onError);
       }
     },
     close: () => pool.end(),

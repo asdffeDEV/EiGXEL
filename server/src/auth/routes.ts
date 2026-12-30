@@ -35,6 +35,8 @@ export function sendError(res: Response, error: unknown): void {
 export function authRoutes({ accounts, production }: { accounts: Accounts; production: boolean }): Router {
   const router = Router();
   const attempts = new RateLimiter(20, 15 * MINUTE);
+  /** ไม่คืนโควตาแม้สำเร็จ เพราะการแฮชรหัสผ่านใช้ CPU มากจนเกมกระตุกได้ */
+  const total = new RateLimiter(60, 15 * MINUTE);
   const registrations = new RateLimiter(production ? 5 : 100, 60 * MINUTE);
   const cookieOptions = { httpOnly: true, sameSite: "lax", secure: production, path: "/" } as const;
 
@@ -48,7 +50,7 @@ export function authRoutes({ accounts, production }: { accounts: Accounts; produ
   /** นับโควตาก่อนทำงาน (กันยิงพร้อมกัน) แล้วคืนให้เมื่อสำเร็จ */
   const limited = (handler: (req: Request, res: Response) => Promise<void>) => async (req: Request, res: Response) => {
     const ip = ipOf(req);
-    if (!attempts.hit(ip)) return void res.status(429).json({ error: TOO_MANY });
+    if (!total.hit(ip) || !attempts.hit(ip)) return void res.status(429).json({ error: TOO_MANY });
     try {
       await handler(req, res);
       attempts.refund(ip);

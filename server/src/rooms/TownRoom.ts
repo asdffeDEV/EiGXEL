@@ -12,10 +12,13 @@ import { InputQueue } from "./inputQueue.ts";
 import { Player, TownState } from "./schema.ts";
 
 const Axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+/** tab: รหัสประจำแท็บ, auto: ต่อใหม่เองโดยผู้ใช้ไม่ได้กด */
+const JoinOptions = z.object({ tab: z.string().max(64).optional(), auto: z.boolean().optional() }).catch({});
 const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: Axis });
 
 export interface Seat {
   client: Client;
+  tab: string | undefined;
   user: SessionUser;
   player: Player;
   inputs: InputQueue;
@@ -33,11 +36,16 @@ export class TownRoom extends Room<{ state: TownState }> {
   /** key คือ sessionId */
   readonly seats = new Map<string, Seat>();
 
-  static async onAuth(_token: string, _options: unknown, context: AuthContext): Promise<{ token: string }> {
+  static async onAuth(_token: string, options: unknown, context: AuthContext): Promise<{ token: string }> {
     const token = readSessionCookie(context.headers.get("cookie"));
     const user = await TownRoom.services.accounts.bySession(token);
     if (!token || !user) throw new ServerError(401, "กรุณาเข้าสู่ระบบ");
     const seats = [...(TownRoom.current?.seats.values() ?? [])];
+    const { tab, auto } = JoinOptions.parse(options);
+    // แท็บเก่าที่เพิ่งตื่นต้องไม่แย่งที่จากแท็บที่ผู้เล่นใช้อยู่
+    if (auto && seats.some((s) => s.user.accountId === user.accountId && s.tab !== tab)) {
+      throw new ServerError(CLOSE.REPLACED, "บัญชีนี้ถูกเปิดจากที่อื่น");
+    }
     if (seats.length >= MAX_PLAYERS && !seats.some((s) => s.user.accountId === user.accountId)) {
       throw new ServerError(503, "เมืองเต็มแล้ว ลองใหม่อีกครั้งภายหลัง");
     }
@@ -70,10 +78,12 @@ export class TownRoom extends Room<{ state: TownState }> {
   }
 
   onUncaughtException(error: Error, method: string): void {
-    console.error(`ห้องเมืองผิดพลาดใน ${method}:`, error);
+    // ห้าม log ตัว error ตรงๆ เพราะ Colyseus แนบโทเคนของผู้เล่นมาด้วย
+    const cause = error.cause instanceof Error ? error.cause : error;
+    console.error(`ห้องเมืองผิดพลาดใน ${method}:`, cause.stack ?? cause.message);
   }
 
-  async onJoin(client: Client, _options: unknown, auth: { token: string }): Promise<void> {
+  async onJoin(client: Client, options: unknown, auth: { token: string }): Promise<void> {
     const { accounts, saver } = TownRoom.services;
     // ตรวจซ้ำ เผื่อโดนแบนหรือถูกรีเซ็ตรหัสระหว่างจองที่นั่ง
     const user = await accounts.bySession(auth.token);
@@ -87,7 +97,8 @@ export class TownRoom extends Room<{ state: TownState }> {
     const player = new Player({
       name: user.username, x: position.x, y: position.y, facing: "down", lastSeq: 0, online: true,
     });
-    this.seats.set(client.sessionId, { client, user, player, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
+    const { tab } = JoinOptions.parse(options);
+    this.seats.set(client.sessionId, { client, tab, user, player, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
     this.state.players.set(client.sessionId, player);
   }
 

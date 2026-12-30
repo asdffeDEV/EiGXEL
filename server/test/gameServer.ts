@@ -45,8 +45,8 @@ export function useGameServer() {
       const { token, user } = await game.services.accounts.register(name, "password1");
       return { token, accountId: user.accountId };
     },
-    async join(token: string): Promise<Joined> {
-      const room: Joined = await sdk(token).join("town");
+    async join(token: string, options: object = {}): Promise<Joined> {
+      const room: Joined = await sdk(token).join("town", options);
       room.onMessage("chat", () => {});
       rooms.push(room);
       await new Promise<void>((resolve) => { if (room.state?.players?.size) resolve(); else room.onStateChange.once(() => resolve()); });

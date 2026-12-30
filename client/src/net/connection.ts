@@ -25,7 +25,7 @@ export class Connection {
   private starting: Promise<void> | undefined;
   private stopped = false;
 
-  constructor(private readonly join: () => Promise<GameRoom>, private readonly wait: () => Promise<void>) {}
+  constructor(private readonly join: (auto: boolean) => Promise<GameRoom>, private readonly wait: () => Promise<void>) {}
 
   onRoom(cb: (room: GameRoom) => void): void { this.roomListeners.push(cb); }
   onStatus(cb: (status: Status, detail?: string) => void): void { this.statusListeners.push(cb); }
@@ -46,14 +46,17 @@ export class Connection {
 
   private async connect(status: Status): Promise<void> {
     this.setStatus(status);
+    // ผู้ใช้ไม่ได้กดเอง เซิร์ฟเวอร์จึงไม่ให้แย่งที่จากแท็บอื่น
+    const auto = status === "reconnecting";
     for (let delay = 1000; !this.stopped; delay = Math.min(delay * 2, MAX_DELAY_MS)) {
       try {
         await this.wait();
-        this.useRoom(await this.join());
+        this.useRoom(await this.join(auto));
         return;
       } catch (error) {
         const { code, message } = error as { code?: number; message: string };
         if (code === 401) return this.setStatus("signed_out");
+        if (code === CLOSE.REPLACED) return this.setStatus("replaced");
         this.setStatus(status, code === 503 ? message : undefined);
         await new Promise((resolve) => setTimeout(resolve, delay));
       }

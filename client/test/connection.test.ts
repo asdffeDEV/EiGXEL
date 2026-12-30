@@ -13,7 +13,7 @@ type FakeRoom = ReturnType<typeof fakeRoom>;
 let rooms: FakeRoom[];
 let statuses: Status[];
 const wait = vi.fn(async () => {});
-const join = vi.fn<() => Promise<GameRoom>>();
+const join = vi.fn<(auto: boolean) => Promise<GameRoom>>();
 let connection: Connection;
 
 beforeEach(() => {
@@ -59,6 +59,17 @@ it("เซิร์ฟเวอร์รีสตาร์ตแล้วรอ�
   await vi.advanceTimersByTimeAsync(0);
   expect(join).toHaveBeenCalledTimes(2);
   expect(statuses.at(-1)).toBe("online");
+});
+
+it("ต่อใหม่เองบอกเซิร์ฟเวอร์ว่า auto และหยุดเมื่อถูกแทนที่แล้ว", async () => {
+  await connection.start();
+  expect(join).toHaveBeenLastCalledWith(false);
+  join.mockRejectedValue(Object.assign(new Error("replaced"), { code: 4100 }));
+  rooms[0]!.onLeave.emit(4003);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(join).toHaveBeenLastCalledWith(true);
+  expect(statuses.at(-1)).toBe("replaced");
 });
 
 it("เข้าไม่สำเร็จให้เว้น 1, 2, 4, 8, 10, 10 วินาที", async () => {

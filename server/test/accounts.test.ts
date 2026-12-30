@@ -77,6 +77,15 @@ describe("ล็อกอินและเซสชัน", () => {
     expect(await accounts.bySession(token)).toBeNull();
   });
 
+  it("เก็บเซสชันล่าสุดไม่เกิน 10 ต่อบัญชี", async () => {
+    const { token: first } = await accounts.register("nari", PW);
+    const tokens: string[] = [];
+    for (let i = 0; i < 10; i++) tokens.push((await accounts.login("nari", PW)).token);
+    expect(await t.db.query("select 1 from sessions")).toHaveLength(10);
+    expect(await accounts.bySession(first)).toBeNull();
+    expect(await accounts.bySession(tokens.at(-1))).not.toBeNull();
+  });
+
   it("โดนแบนแล้วเซสชันเดิมและการล็อกอินใช้ไม่ได้ ปลดแบนแล้วล็อกอินได้", async () => {
     const { token } = await accounts.register("bob", PW);
     await accounts.setBanned("BOB", true);
