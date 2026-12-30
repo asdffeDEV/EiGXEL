@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: mmo
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # deploy เองเมื่อเทสต์ใน GitHub Actions ผ่านเท่านั้น
+    autoDeployTrigger: checksPass
+    healthCheckPath: /healthz
+    buildCommand: npm ci --include=dev && npm run build
+    # เรียก node ตรงๆ เพื่อให้ SIGTERM ถึงเกม จะได้เซฟก่อนปิด
+    startCommand: node --import tsx server/src/main.ts
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # กรอกในหน้า Render เท่านั้น
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false

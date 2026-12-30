@@ -13,7 +13,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,client \"npm run dev -w @mmo/server\" \"npm run dev -w @mmo/client\"",
     "build": "npm run build -w @mmo/client",
-    "start": "npm start -w @mmo/server",
+    "start": "node --import tsx server/src/main.ts",
     "typecheck": "tsc --noEmit -p shared && tsc --noEmit -p server && tsc --noEmit -p client",
     "test": "vitest run",
     "e2e": "playwright test"
