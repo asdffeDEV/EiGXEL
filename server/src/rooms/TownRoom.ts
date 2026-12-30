@@ -1,11 +1,13 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import {
-  CLOSE, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, TOWN, isBlocked, stepMove,
+  CHAT_INTERVAL_MS, type ChatEvent, CLOSE, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, TOWN, isBlocked, stepMove,
 } from "@mmo/shared";
 import { z } from "zod";
 import type { Services } from "../app.ts";
 import type { SessionUser } from "../auth/accounts.ts";
 import { readSessionCookie } from "../auth/routes.ts";
+import { runAdminCommand } from "../chat/adminCommands.ts";
+import { cleanChat, parseCommand } from "../chat/chat.ts";
 import { InputQueue } from "./inputQueue.ts";
 import { Player, TownState } from "./schema.ts";
 
@@ -18,6 +20,7 @@ export interface Seat {
   player: Player;
   inputs: InputQueue;
   lastActive: number;
+  lastChat: number;
   reconnection?: Deferred<Client>;
 }
 
@@ -53,6 +56,11 @@ export class TownRoom extends Room<{ state: TownState }> {
       seat.lastActive = Date.now();
       seat.inputs.push(move.data as MoveInput);
     });
+    this.onMessage("chat", (client, message: { text?: unknown } | null) => {
+      const seat = this.seats.get(client.sessionId);
+      const text = cleanChat(message?.text);
+      if (seat && text) void this.handleChat(seat, text);
+    });
     this.onMessage("*", () => {});
     this.setFixedTimestep(() => this.tick(), TICK_RATE);
   }
@@ -79,7 +87,7 @@ export class TownRoom extends Room<{ state: TownState }> {
     const player = new Player({
       name: user.username, x: position.x, y: position.y, facing: "down", lastSeq: 0, online: true,
     });
-    this.seats.set(client.sessionId, { client, user, player, inputs: new InputQueue(), lastActive: Date.now() });
+    this.seats.set(client.sessionId, { client, user, player, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
     this.state.players.set(client.sessionId, player);
   }
 
@@ -111,6 +119,31 @@ export class TownRoom extends Room<{ state: TownState }> {
       if (seat.reconnection) seat.reconnection.reject(new Error("ถูกแทนที่"));
       else seat.client.leave(closeCode);
     }
+  }
+
+  private async handleChat(seat: Seat, text: string): Promise<void> {
+    const now = Date.now();
+    const reply = (line: string) => seat.client.send("chat", { kind: "system", text: line } satisfies ChatEvent);
+    seat.lastActive = now;
+    if (now - seat.lastChat < CHAT_INTERVAL_MS) return reply("ส่งข้อความเร็วเกินไป รอสักครู่");
+    seat.lastChat = now;
+
+    const command = parseCommand(text);
+    if (command) {
+      if (!seat.user.isAdmin) return reply("ไม่มีสิทธิ์ใช้คำสั่งนี้");
+      return reply(await runAdminCommand(command, {
+        accounts: TownRoom.services.accounts,
+        actor: seat.user,
+        kick: (accountId, code) => this.kickAccount(accountId, code),
+        setMuted: (accountId, until) => {
+          for (const s of this.seats.values()) if (s.user.accountId === accountId) s.user.mutedUntil = until;
+        },
+      }));
+    }
+
+    const mutedMs = (seat.user.mutedUntil?.getTime() ?? 0) - now;
+    if (mutedMs > 0) return reply(`คุณถูกปิดแชตอีก ${Math.ceil(mutedMs / 60_000)} นาที`);
+    this.broadcast("chat", { kind: "player", from: seat.user.username, text } satisfies ChatEvent);
   }
 
   private async removeSeat(sessionId: string): Promise<void> {
