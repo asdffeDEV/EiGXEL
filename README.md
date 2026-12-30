@@ -51,3 +51,4 @@ push ขึ้น branch `main` เมื่อเทสต์ใน GitHub ผ�
 เครื่องฟรีของ Render หลับเมื่อไม่มีคนเล่น 15 นาที การเปิดครั้งแรกหลังจากนั้นรอราว 1 นาที
 
 ภาพโดย [Kenney](https://www.kenney.nl) (CC0) รายละเอียดใน `client/public/art/CREDITS.md`
+"# EiGXEL" 
