@@ -1,0 +1,145 @@
+import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
+import {
+  CLOSE, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, TOWN, isBlocked, stepMove,
+} from "@mmo/shared";
+import { z } from "zod";
+import type { Services } from "../app.ts";
+import type { SessionUser } from "../auth/accounts.ts";
+import { readSessionCookie } from "../auth/routes.ts";
+import { InputQueue } from "./inputQueue.ts";
+import { Player, TownState } from "./schema.ts";
+
+const Axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
+const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: Axis });
+
+export interface Seat {
+  client: Client;
+  user: SessionUser;
+  player: Player;
+  inputs: InputQueue;
+  lastActive: number;
+  reconnection?: Deferred<Client>;
+}
+
+export class TownRoom extends Room<{ state: TownState }> {
+  static services: Services;
+  /** เมืองมีห้องเดียวเสมอ */
+  static current: TownRoom | undefined;
+
+  state = new TownState();
+  /** key คือ sessionId */
+  readonly seats = new Map<string, Seat>();
+
+  static async onAuth(_token: string, _options: unknown, context: AuthContext): Promise<{ token: string }> {
+    const token = readSessionCookie(context.headers.get("cookie"));
+    const user = await TownRoom.services.accounts.bySession(token);
+    if (!token || !user) throw new ServerError(401, "กรุณาเข้าสู่ระบบ");
+    const seats = [...(TownRoom.current?.seats.values() ?? [])];
+    if (seats.length >= MAX_PLAYERS && !seats.some((s) => s.user.accountId === user.accountId)) {
+      throw new ServerError(503, "เมืองเต็มแล้ว ลองใหม่อีกครั้งภายหลัง");
+    }
+    return { token };
+  }
+
+  onCreate(): void {
+    TownRoom.current = this;
+    this.autoDispose = false;
+    this.patchRate = 1000 / TICK_RATE;
+    this.maxMessagesPerSecond = 60;
+    this.onMessage("move", (client, message: unknown) => {
+      const seat = this.seats.get(client.sessionId);
+      const move = Move.safeParse(message);
+      if (!seat || !move.success) return;
+      seat.lastActive = Date.now();
+      seat.inputs.push(move.data as MoveInput);
+    });
+    this.onMessage("*", () => {});
+    this.setFixedTimestep(() => this.tick(), TICK_RATE);
+  }
+
+  onDispose(): void {
+    if (TownRoom.current === this) TownRoom.current = undefined;
+  }
+
+  onUncaughtException(error: Error, method: string): void {
+    console.error(`ห้องเมืองผิดพลาดใน ${method}:`, error);
+  }
+
+  async onJoin(client: Client, _options: unknown, auth: { token: string }): Promise<void> {
+    const { accounts, saver } = TownRoom.services;
+    // ตรวจซ้ำ เผื่อโดนแบนหรือถูกรีเซ็ตรหัสระหว่างจองที่นั่ง
+    const user = await accounts.bySession(auth.token);
+    if (!user) throw new ServerError(401, "กรุณาเข้าสู่ระบบ");
+    this.kickAccount(user.accountId, CLOSE.REPLACED);
+    const saved = await saver.load(user.accountId);
+    // อีกแท็บอาจเข้ามาระหว่างรอโหลด
+    this.kickAccount(user.accountId, CLOSE.REPLACED);
+
+    const position = isBlocked(TOWN, saved.x, saved.y) ? TOWN.spawn : saved;
+    const player = new Player({
+      name: user.username, x: position.x, y: position.y, facing: "down", lastSeq: 0, online: true,
+    });
+    this.seats.set(client.sessionId, { client, user, player, inputs: new InputQueue(), lastActive: Date.now() });
+    this.state.players.set(client.sessionId, player);
+  }
+
+  onDrop(client: Client, code?: number): void {
+    const seat = this.seats.get(client.sessionId);
+    const lostNetwork = code === CloseCode.ABNORMAL_CLOSURE || code === CloseCode.GOING_AWAY || code === CloseCode.NO_STATUS_RECEIVED;
+    if (!seat || !lostNetwork) return;
+    seat.player.online = false;
+    seat.reconnection = this.allowReconnection(client, RECONNECT_SECONDS);
+  }
+
+  onReconnect(client: Client): void {
+    const seat = this.seats.get(client.sessionId);
+    if (!seat) throw new ServerError(CloseCode.FAILED_TO_RECONNECT, "ที่นั่งหมดอายุแล้ว");
+    seat.client = client;
+    seat.reconnection = undefined;
+    seat.player.online = true;
+  }
+
+  async onLeave(client: Client): Promise<void> {
+    await this.removeSeat(client.sessionId);
+  }
+
+  /** เอาบัญชีออกจากเมืองทันที รวมถึงตัวที่กำลังรอต่อเน็ตกลับ */
+  kickAccount(accountId: string, closeCode: number): void {
+    for (const [sessionId, seat] of this.seats) {
+      if (seat.user.accountId !== accountId) continue;
+      void this.removeSeat(sessionId);
+      if (seat.reconnection) seat.reconnection.reject(new Error("ถูกแทนที่"));
+      else seat.client.leave(closeCode);
+    }
+  }
+
+  private async removeSeat(sessionId: string): Promise<void> {
+    const seat = this.seats.get(sessionId);
+    if (!seat) return;
+    this.seats.delete(sessionId);
+    this.state.players.delete(sessionId);
+    await TownRoom.services.saver.flush(seat.user.accountId);
+  }
+
+  private tick(): void {
+    const now = Date.now();
+    for (const seat of this.seats.values()) {
+      if (now - seat.lastActive > IDLE_MS) {
+        this.kickAccount(seat.user.accountId, CLOSE.IDLE);
+        continue;
+      }
+      const moves = seat.inputs.take();
+      if (moves.length === 0) continue;
+      const { player } = seat;
+      for (const { seq, dx, dy } of moves) {
+        const next = stepMove(TOWN, player, dx, dy);
+        player.x = next.x;
+        player.y = next.y;
+        player.lastSeq = seq;
+        if (dx !== 0) player.facing = dx > 0 ? "right" : "left";
+        else if (dy !== 0) player.facing = dy > 0 ? "down" : "up";
+      }
+      TownRoom.services.saver.update({ accountId: seat.user.accountId, zone: TOWN.id, x: player.x, y: player.y });
+    }
+  }
+}

@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 
-/** ค่าถูกเก็บไว้กับแฮชแต่ละอัน จึงเพิ่มภายหลังได้ เทสต์ลดค่านี้เพื่อให้เร็ว */
-export const COST = { n: 2 ** 15, r: 8, p: 3 };
+/** ค่ามาตรฐานของ Node: สูงกว่านี้ใช้ CPU มากจนเกมกระตุกบนเครื่องฟรี ค่าถูกเก็บคู่กับแฮชจึงเพิ่มภายหลังได้ เทสต์ลดค่านี้เพื่อให้เร็ว */
+export const COST = { n: 2 ** 14, r: 8, p: 1 };
 const KEY_LENGTH = 32;
 
 function derive(password: string, salt: Buffer, n: number, r: number, p: number, length: number): Promise<Buffer> {
