@@ -266,3 +266,36 @@ test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EX
   await page.reload();
   await expect(xpBar).toHaveText(/EXP [1-9]/);
 });
+
+test("เปิดออโต้แล้วฆ่าสไลม์ได้โดยไม่กดเมาส์ หยุดเมื่อเปิดแชต และค่าพลังกับแผนที่ย่อเปิดปิดได้", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await enter(browser, "auto");
+  const [stats, map] = [page.getByRole("region", { name: "ค่าพลัง" }), page.getByRole("img", { name: "แผนที่ย่อ" })];
+  await page.keyboard.press("KeyC");
+  await expect(stats).toContainText("พลังโจมตี12");
+  await page.keyboard.press("Escape");
+  await expect(stats).toBeHidden();
+  await expect(map).toBeVisible();
+  await page.keyboard.press("KeyM");
+  await expect(map).toBeHidden();
+
+  await goToField(page);
+  await expect.poll(async () => (await fight(page)).monsters.length).toBeGreaterThan(20);
+  const attacking = () => page.evaluate(() => (window as unknown as { __game: { sentAim: { attacking: boolean } } }).__game.sentAim.attacking);
+  const auto = page.getByRole("button", { name: "ออโต้" });
+  await page.keyboard.press("KeyF");
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  expect(await attacking()).toBe(false);
+  const stuck = { x: 0, y: 0, turns: 0 };
+  await expect.poll(async () => { await approachSlime(page, stuck); return attacking(); }, { intervals: [0], timeout: 40_000 }).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect.poll(attacking).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await expect(map).toBeHidden();
+  await page.keyboard.press("KeyM");
+  await expect(map).toBeVisible();
+});
