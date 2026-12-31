@@ -53,6 +53,7 @@ export function useGameServer() {
       const { zone } = await this.enter(token);
       const room: Joined = await sdk(token).join(zone, { v: GAME_VERSION, ...options });
       room.onMessage("chat", () => {});
+      room.onMessage("closing", () => {});
       rooms.push(room);
       await new Promise<void>((resolve) => { if (room.state?.players?.size) resolve(); else room.onStateChange.once(() => resolve()); });
       return room;

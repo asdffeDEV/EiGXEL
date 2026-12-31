@@ -1,4 +1,5 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
+import { startRenderProxy } from "./renderProxy.ts";
 
 type Position = { x: number; y: number };
 const position = (page: Page) =>
@@ -12,9 +13,9 @@ const position = (page: Page) =>
 // ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
 
-async function enter(browser: Browser, name: string): Promise<Page> {
+async function enter(browser: Browser, name: string, url = "/"): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto("/");
+  await page.goto(url);
   await page.getByRole("button", { name: "สมัคร" }).click();
   await page.getByLabel("ชื่อ").fill(name);
   await page.getByLabel("รหัสผ่าน").fill("password1");
@@ -178,6 +179,29 @@ test("กด E ที่ประตูไปทุ่ง รีเฟรชแ�
   await page.keyboard.press("KeyE");
   await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก");
   await expect.poll(() => position(page)).toBeTruthy();
+});
+
+test("หลังพร็อกซีแบบ Render ที่ไม่ส่งสัญญาณปิดต่อ ข้ามประตูและตายแล้วไปต่อได้เองโดยไม่ต้องรีเฟรช", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const proxy = await startRenderProxy(Number(new URL(baseURL!).port));
+  try {
+    const page = await enter(browser, "render", proxy.url);
+    let loads = 0;
+    page.on("load", () => loads++);
+    await goToField(page);
+    await expect.poll(() => position(page)).toBeTruthy();
+    // ลงใต้จนติดต้นไม้แล้วเลี้ยวขวาไปหาฝูงหมาป่า เลเวล 1 ยืนเฉยๆ ตายที่นั่น
+    await page.keyboard.down("KeyS");
+    await expect.poll(async () => (await position(page))!.y, { timeout: 20_000 }).toBeGreaterThan(500);
+    await page.keyboard.down("KeyD");
+    await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก", { timeout: 45_000 });
+    for (const key of ["KeyS", "KeyD"]) await page.keyboard.up(key);
+    await expect(page.locator(".overlay")).toBeHidden();
+    await expect.poll(() => position(page)).toBeTruthy();
+    expect(loads).toBe(0);
+  } finally {
+    proxy.stop();
+  }
 });
 
 type Fight = { me: { x: number; y: number; xp: number; level: number; hp: number }; monsters: { x: number; y: number; kind: string; hp: number }[] };

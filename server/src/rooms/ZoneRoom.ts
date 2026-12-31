@@ -1,6 +1,6 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import {
-  CHAT_INTERVAL_MS, type ChatEvent, CLOSE, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE,
+  CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE,
   TOWN, ZONES, type ZoneId, distance, isBlocked,
 } from "@mmo/shared";
 import { z } from "zod";
@@ -110,6 +110,11 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     this.setFixedTimestep(() => this.tick(), TICK_RATE);
   }
 
+  onBeforeShutdown(): void {
+    this.broadcast("closing", { code: CloseCode.SERVER_SHUTDOWN } satisfies ClosingEvent);
+    super.onBeforeShutdown();
+  }
+
   onDispose(): void {
     const { rooms } = ZoneRoom.world;
     if (rooms.get(this.map.id) === this) rooms.delete(this.map.id);
@@ -171,7 +176,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (seat.user.accountId !== accountId) continue;
       void this.removeSeat(sessionId);
       if (seat.reconnection) seat.reconnection.reject(new Error("ถูกแทนที่"));
-      else seat.client.leave(closeCode);
+      else {
+        seat.client.send("closing", { code: closeCode } satisfies ClosingEvent);
+        seat.client.leave(closeCode);
+      }
     }
   }
 
