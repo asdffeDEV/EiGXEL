@@ -17,7 +17,10 @@ export function loadTheme(scene: Phaser.Scene, theme: Theme): void {
   }
 }
 
-/** วาดพื้น สิ่งของ และข้อความประตูของแผนที่หนึ่งแห่ง */
+const MERCHANT = "/art/merchant/merchant.png";
+export const loadMerchant = (scene: Phaser.Scene): void => { scene.load.image(MERCHANT, MERCHANT); };
+
+/** วาดพื้น สิ่งของ พ่อค้า และข้อความประตูของแผนที่หนึ่งแห่ง */
 export class MapView {
   private readonly parts: Phaser.GameObjects.GameObject[] = [];
   private readonly tall: Phaser.GameObjects.Sprite[] = [];
@@ -26,7 +29,13 @@ export class MapView {
   constructor(private readonly scene: Phaser.Scene, private readonly map: GameMap, private readonly theme: Theme) {
     this.drawGround();
     this.drawObjects();
-    for (const { x, y, text } of map.gates) {
+    const { shop } = map;
+    if (shop) {
+      this.parts.push(scene.add.ellipse(shop.x, shop.y + 3, 15, 6, 0x000000, 0.35).setDepth(shop.y - 1));
+      // เท้าอยู่ที่พิกเซล 61 ของภาพสูง 64 เหมือนผู้เล่น
+      this.parts.push(scene.add.image(shop.x, shop.y + 4, MERCHANT).setOrigin(0.5, 61 / 64).setScale(ART_SCALE).setDepth(shop.y));
+    }
+    for (const { x, y, text } of [...map.gates, ...(shop ? [{ ...shop, y: shop.y - TILE }] : [])]) {
       const label = scene.add.text(x, y - TILE, text, {
         fontFamily: FONT, fontSize: "7px", color: "#e2d8c3", align: "center", backgroundColor: "#0e0d12cc",
         padding: { x: 5, y: 3 }, wordWrap: { width: 130 },

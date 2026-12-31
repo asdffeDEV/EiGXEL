@@ -43,6 +43,8 @@ export interface GameMap {
   lights: MapLight[];
   gates: MapGate[];
   spawns: SpawnArea[];
+  /** จุดที่พ่อค้ายืน ใช้ระยะ GATE_RANGE */
+  shop?: Vec & { text: string };
   /** วงที่มอนสเตอร์ไม่เข้า */
   safe?: Vec & { radius: number };
   solid: boolean[];

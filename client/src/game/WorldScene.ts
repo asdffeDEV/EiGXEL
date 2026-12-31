@@ -13,7 +13,7 @@ import { Creature, loadCreatures } from "./Creature.ts";
 import { Effects } from "./Effects.ts";
 import { FloatingText } from "./FloatingText.ts";
 import type { Keyboard } from "./keyboard.ts";
-import { MapView, loadTheme } from "./MapView.ts";
+import { MapView, loadMerchant, loadTheme } from "./MapView.ts";
 import { Predictor } from "./prediction.ts";
 import { Skills, skillAngle } from "./skills.ts";
 import { themeOf } from "./themes/index.ts";
@@ -60,6 +60,7 @@ export class WorldScene extends Phaser.Scene {
     this.load.on("loaderror", () => this.failLoading(new Error("โหลดภาพไม่สำเร็จ กำลังลองใหม่...")));
     for (const theme of new Set(Object.values(ZONES).map((zone) => themeOf(zone.theme)))) loadTheme(this, theme);
     loadKnight(this);
+    loadMerchant(this);
     loadCreatures(this);
   }
 

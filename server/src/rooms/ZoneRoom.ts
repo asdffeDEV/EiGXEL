@@ -1,7 +1,7 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import {
-  type BagEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE,
+  type BagEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
   TOWN, ZONES, type ZoneId, distance, isBlocked,
 } from "@mmo/shared";
 import { z } from "zod";
@@ -25,6 +25,10 @@ const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: A
 const Aim = z.object({ angle: z.number(), attacking: z.boolean() });
 const Skill = z.object({ slot: z.union([z.literal(1), z.literal(3)]), angle: z.number() });
 const ItemMessage = z.union([z.object({ do: z.enum(["equip", "unequip"]), id: z.string() }), z.object({ do: z.literal("drink") })]);
+const ShopMessage = z.union([
+  z.object({ do: z.literal("sell"), id: z.string() }), z.object({ do: z.literal("sellCommon") }),
+  z.object({ do: z.literal("buy"), slot: z.enum(ITEM_SLOTS) }), z.object({ do: z.literal("buyPotions"), count: z.union([z.literal(1), z.literal(5)]) }),
+]);
 /** คำสั่งเกี่ยวกับของต่อวินาทีต่อคน เพราะแต่ละครั้งเขียนฐานข้อมูล */
 const BAG_ACTIONS_PER_SECOND = 10;
 /** นอนอยู่ก่อนกลับเมือง */
@@ -121,6 +125,18 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       const { fighter } = seat;
       if (action.data.do === "drink") fighter.drinkPotion(Date.now());
       else if (fighter.bag[action.data.do](action.data.id)) fighter.refreshStats();
+    });
+    this.onMessage("shop", (client, message: unknown) => {
+      const seat = this.seats.get(client.sessionId);
+      const action = ShopMessage.safeParse(message);
+      const { shop } = this.map;
+      if (!seat || !action.success || !shop || distance(shop, seat.fighter) > GATE_RANGE || !this.mayUseBag(seat)) return;
+      const { bag, level } = seat.fighter;
+      const { data } = action;
+      if (data.do === "sell") bag.sell(data.id);
+      else if (data.do === "sellCommon") bag.sellCommon();
+      else if (data.do === "buy") bag.buyItem(data.slot, level);
+      else bag.buyPotions(data.count);
     });
     this.onMessage("chat", (client, message: { text?: unknown } | null) => {
       const seat = this.seats.get(client.sessionId);

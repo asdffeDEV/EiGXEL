@@ -14,6 +14,7 @@ ULPC_REPO = "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Char
 ULPC = "https://raw.githubusercontent.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/3afd902e64b7d4a6adba1e418459ac1857f8c6b6/"
 LICENSES = {
     "OGA-BY 3.0": "https://static.opengameart.org/OGA-BY-3.0.txt",
+    "CC0 1.0": "https://creativecommons.org/publicdomain/zero/1.0/",
     "CC-BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
 }
 credits = []
@@ -109,6 +110,42 @@ carried.alpha_composite(fallen, (0, 256))
 credit([save(slash_front, "knight/sword-slash-front.png"), save(slash_back, "knight/sword-slash-back.png"),
         save(carried, "knight/sword-walk-front.png"), save(walk_back, "knight/sword-walk-back.png")],
        "Universal LPC Spritesheet Character Generator: weapon/sword/longsword", ulpc_authors(SWORD + listed for listed in sword_files.values()), ULPC_REPO, "OGA-BY 3.0", "รวมท่าเดินกับท่าล้ม")
+
+# ---------- พ่อค้า ----------
+# ยืนหันลงท่าเดียว: ช่องแรกของแถว 2 ในแผ่นท่ายืน
+MERCHANT = ["cape/solid/bg", "body/bodies/male", "legs/pants/male", "feet/boots/fold/male", "torso/clothes/longsleeve/longsleeve2/male",
+            "torso/aprons/overalls/male", "head/heads/human/male", "beards/beard/medium", "cape/solid/fg", "hat/cloth/hood/adult"]
+TINTS = {"cape": (92, 58, 52), "legs": (70, 58, 50), "feet": (84, 62, 44), "torso/clothes": (150, 128, 96), "torso/aprons": (110, 78, 46), "beards": (150, 140, 128), "hat": (92, 58, 52)}
+merchant = Image.new("RGBA", (64, 64))
+for part in MERCHANT:
+    cell = ulpc(f"{part}/idle.png").crop((0, 128, 64, 192))
+    tint = next((color for key, color in TINTS.items() if part.startswith(key)), None)
+    if tint:
+        value = ImageOps.autocontrast(cell.convert("L"), mask=cell.getchannel("A").point(lambda a: 255 if a else 0)).point(lambda v: 90 + v * 165 // 255)
+        cell = Image.merge("RGBA", (*(value.point(lambda v, c=c: min(255, v * c * 14 // 2550)) for c in tint), cell.getchannel("A")))
+    merchant.alpha_composite(cell)
+credit([save(merchant, "merchant/merchant.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(MERCHANT),
+       ulpc_authors(f"{p}/idle.png" for p in MERCHANT), ULPC_REPO, "OGA-BY 3.0", "รวมชั้นภาพ ตัดเฉพาะท่ายืนหันลง และย้อมสีเสื้อผ้า")
+
+# ---------- ของสวมใส่ ----------
+CRAWL_REPO = "https://github.com/crawl/tiles"
+CRAWL = "https://raw.githubusercontent.com/crawl/tiles/a6ea1655db5c044829d9eea19a232fa6fcac87b0/"
+ICONS = {"dagger": "weapon/short_sword1", "falchion": "weapon/falchion1", "longsword": "weapon/long_sword1", "greatsword": "weapon/greatsword1",
+         "leather": "armour/leather_armour1", "ring-mail": "armour/ring_mail1", "scale-mail": "armour/scale_mail1", "plate": "armour/plate1",
+         "ruby-ring": "ring/ruby", "blue-amulet": "amulet/celtic_blue", "legend-weapon": "weapon/scimitar1", "legend-armor": "armour/gold_dragon_armour",
+         "legend-trinket": "amulet/face1_gold", "potion": "potion/ruby", "coins": "gold/10"}
+unclear = fetch(CRAWL + "TILES_UNDER_UNKNOWN_LICENSE.md").decode("utf-8")
+unclear = {line.strip(" -\t\r").split("/")[-1] for line in unclear.splitlines() if line.strip().endswith(".png")}
+files = []
+for name, source in ICONS.items():
+    if source.split("/")[-1] + ".png" in unclear:
+        raise SystemExit(f"{source} อยู่ในรายชื่อที่สัญญาไม่ชัด")
+    files.append(save(image(fetch(CRAWL + f"releases/Nov-2015/item/{source}.png")), f"items/{name}.png"))
+credit(files, "Dungeon Crawl Stone Soup tiles",
+       ["abrahamwl", "Adam Borowski", "Brendan Hickey", "CanOfWorms", "Charles Otto", "Chris Hamons", "coolio", "Curio", "David Lawrence Ramsey", "David Ploog", "Denzi",
+        "dshaligram", "Eino Keskitalo", "Enne Walker", "gammafunk", "Grunt", "Ixtli", "Jesse Luehrs", "Jinhlk", "Johanna Ploog", "Jude Brown", "LoginError", "minmay",
+        "Mitsuhiro Itakura", "n78291", "Neil Moore", "ontoclasm", "Poor_Yurik", "Porkchop", "Purge", "Raphael Langella", "Robert Vollmert", "rsaarelm", "Stefan O'Rear",
+        "Totaku", "zebez"], CRAWL_REPO, "CC0 1.0", "ไม่ได้ดัดแปลง")
 
 # ---------- มอนสเตอร์ ----------
 # ทุกแผ่นช่องละ 64 พิกเซล 8 คอลัมน์ แถว 0-3 เดิน, 4-7 โจมตี, 8-11 ตาย (ขึ้น ซ้าย ลง ขวา) เท้าอยู่แถว 61
