@@ -204,8 +204,5 @@ credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png
         "Zachariah Husiar (Zabin)", "Clint Bellanger"],
        "https://opengameart.org/content/statues-fountains-collection", SA, "ไม่ได้แก้")
 
-if (OUT / "tiny-town.png").exists():
-    LICENSES["CC0 1.0"] = "https://creativecommons.org/publicdomain/zero/1.0/"
-    credit(["tiny-town.png", "tiny-dungeon.png"], "Tiny Town / Tiny Dungeon", ["Kenney"], "https://kenney.nl", "CC0 1.0", "ไม่ได้แก้")
 (OUT / "credits.json").write_text(json.dumps(credits, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 print(len(credits), "เครดิต")

@@ -79,3 +79,17 @@ test("เปลี่ยนรหัสผ่าน ออกจากระบ�
   await page.getByRole("button", { name: "เข้าเกม" }).click();
   await expect.poll(() => position(page)).toBeTruthy();
 });
+
+test("ภาพโหลดไม่สำเร็จ บอกผู้เล่นและลองใหม่จนเข้าเกมได้", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let blocked = true;
+  await page.route("**/art/knight/body.png", (route) => (blocked ? route.abort() : route.continue()));
+  await page.goto("/");
+  await page.getByRole("button", { name: "สมัคร" }).click();
+  await page.getByLabel("ชื่อ").fill("noart");
+  await page.getByLabel("รหัสผ่าน").fill("password1");
+  await page.getByRole("button", { name: "สมัครและเข้าเกม" }).click();
+  await expect(page.getByText("โหลดภาพไม่สำเร็จ")).toBeVisible();
+  blocked = false;
+  await expect.poll(() => position(page)).toBeTruthy();
+});

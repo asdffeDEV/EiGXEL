@@ -199,19 +199,5 @@
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
   "changes": "ไม่ได้แก้"
- },
- {
-  "files": [
-   "tiny-town.png",
-   "tiny-dungeon.png"
-  ],
-  "pack": "Tiny Town / Tiny Dungeon",
-  "authors": [
-   "Kenney"
-  ],
-  "url": "https://kenney.nl",
-  "license": "CC0 1.0",
-  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "changes": "ไม่ได้แก้"
  }
 ]
