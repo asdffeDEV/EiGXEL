@@ -299,3 +299,19 @@ test("เปิดออโต้แล้วฆ่าสไลม์ได้�
   await page.keyboard.press("KeyM");
   await expect(map).toBeVisible();
 });
+
+test("สกิลไปทางหน้าตัวละคร ไม่ใช่ทางเมาส์", async ({ browser }) => {
+  const page = await enter(browser, "facing");
+  await page.evaluate(() => {
+    const { room } = (window as unknown as { __game: { room: { send(type: string, body: unknown): void } } }).__game;
+    const sent: number[] = Object.assign(window, { __skills: [] }).__skills;
+    const send = room.send.bind(room);
+    room.send = (type, body) => { if (type === "skill") sent.push((body as { angle: number }).angle); send(type, body); };
+  });
+  await page.mouse.move(790, 300);
+  await walk(page, "KeyA", 370);
+  await page.keyboard.press("Digit1");
+  const angles = await page.evaluate(() => (window as unknown as { __skills: number[] }).__skills);
+  expect(angles).toHaveLength(1);
+  expect(Math.abs(angles[0]!)).toBeCloseTo(Math.PI, 5);
+});

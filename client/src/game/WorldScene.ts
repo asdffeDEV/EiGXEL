@@ -15,7 +15,7 @@ import { FloatingText } from "./FloatingText.ts";
 import type { Keyboard } from "./keyboard.ts";
 import { MapView, loadTheme } from "./MapView.ts";
 import { Predictor } from "./prediction.ts";
-import { Skills } from "./skills.ts";
+import { Skills, skillAngle } from "./skills.ts";
 import { themeOf } from "./themes/index.ts";
 import { walkFrame } from "./walkCycle.ts";
 
@@ -132,11 +132,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.atmosphere) this.atmosphere.brightness = value;
   }
 
-  /** กดปุ่มสกิล ทิศไปหาเมาส์ */
+  /** กดปุ่มสกิล */
   useSkill(slot: SkillSlot): void {
     const me = this.me;
     if (!me || me.dead || !this.online) return;
-    const angle = this.aimAngle();
+    const { attacking, angle: swing } = this.sentAim;
+    const angle = skillAngle(slot, this.keyboard.direction(), attacking ? swing : undefined, this.facing);
     if (slot === 2) this.skills.pressDash(angle, performance.now());
     else this.room!.send("skill", { slot, angle });
   }
