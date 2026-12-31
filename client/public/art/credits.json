@@ -1,0 +1,217 @@
+[
+ {
+  "files": [
+   "knight/body.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: body/bodies/male, head/heads/human/male, legs/armour/plate/male, feet/armour/plate/male, torso/armour/plate/male, arms/armour/plate/male",
+  "authors": [
+   "Benjamin K. Smith (BenCreating)",
+   "bluecarrot16",
+   "Durrani",
+   "Eliza Wyatt (ElizaWy)",
+   "Evert",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)",
+   "Matthew Krohn (makrohn)",
+   "Michael Whitlock (bigbeargames)",
+   "MuffinElZangano",
+   "Napsio (Vitruvian Studio)",
+   "Stephen Challener (Redshrike)",
+   "TheraHedwig"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/cape-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/tattered/bg",
+  "authors": [
+   "JaidynReiman",
+   "Nila122"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/cape-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/tattered/fg",
+  "authors": [
+   "JaidynReiman",
+   "Nila122"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/helmet-0.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: hat/helmet/barbuta/male",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/helmet-1.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: hat/helmet/greathelm/male",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/helmet-2.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: hat/helmet/sugarloaf/male",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "knight/helmet-3.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: hat/helmet/armet/adult",
+  "authors": [
+   "bluecarrot16",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
+   "mistkeep/grass.png",
+   "mistkeep/dirt.png",
+   "mistkeep/water.png",
+   "mistkeep/pine.png",
+   "mistkeep/barrel.png"
+  ],
+  "pack": "LPC Base Assets",
+  "authors": [
+   "Lanea Zimmerman (Sharm)"
+  ],
+  "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ตัดและรวมลำต้นกับยอดไม้"
+ },
+ {
+  "files": [
+   "mistkeep-sa/floor.png",
+   "mistkeep-sa/torch.png"
+  ],
+  "pack": "LPC Base Assets (castle)",
+  "authors": [
+   "Daniel Armstrong (HughSpectrum)"
+  ],
+  "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ตัดเฉพาะส่วนที่ใช้"
+ },
+ {
+  "files": [
+   "mistkeep-sa/castle.png",
+   "mistkeep-sa/tower.png",
+   "mistkeep-sa/house.png",
+   "mistkeep-sa/gate.png"
+  ],
+  "pack": "LPC Castle Mega-Pack",
+  "authors": [
+   "bluecarrot16",
+   "Hyptosis",
+   "Zabin",
+   "Daniel Cook",
+   "Evert",
+   "Xenodora",
+   "Lanea Zimmerman (Sharm)",
+   "theidiotmachine",
+   "Daniel Armstrong (HughSpectrum)"
+  ],
+  "url": "https://opengameart.org/content/lpc-castle-mega-pack",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ตัด ประกอบ เปลี่ยนสีหน้าต่าง และใช้หลังคาจาก LPC Base Assets"
+ },
+ {
+  "files": [
+   "mistkeep-sa/graves.png"
+  ],
+  "pack": "LPC Grave Markers Rework",
+  "authors": [
+   "Barbara Rivera",
+   "Casper Nilsson",
+   "Carlo Enrico Victoria (Nemisys)",
+   "Tuomo Untinen (Reemax)",
+   "ak-blanc",
+   "Johann C",
+   "Jordan Irwin (AntumDeluge)"
+  ],
+  "url": "https://opengameart.org/content/lpc-grave-markers-remix",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ตัดเฉพาะแบบที่ใช้"
+ },
+ {
+  "files": [
+   "mistkeep-sa/fountain.png"
+  ],
+  "pack": "Statues & Fountains Collection",
+  "authors": [
+   "Casper Nilsson",
+   "Daniel Cook",
+   "Rayane Félix (RayaneFLX)",
+   "Wolthera van Hövell tot Westerflier (TheraHedwig)",
+   "Hyptosis",
+   "mold",
+   "Zachariah Husiar (Zabin)",
+   "Clint Bellanger"
+  ],
+  "url": "https://opengameart.org/content/statues-fountains-collection",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ไม่ได้แก้"
+ },
+ {
+  "files": [
+   "tiny-town.png",
+   "tiny-dungeon.png"
+  ],
+  "pack": "Tiny Town / Tiny Dungeon",
+  "authors": [
+   "Kenney"
+  ],
+  "url": "https://kenney.nl",
+  "license": "CC0 1.0",
+  "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "changes": "ไม่ได้แก้"
+ }
+]

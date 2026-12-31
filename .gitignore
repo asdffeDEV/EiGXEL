@@ -6,3 +6,4 @@ test-results/
 playwright-report/
 .superpowers/
 *.log
+.art-cache/
