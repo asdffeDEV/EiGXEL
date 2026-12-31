@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { ColyseusSDK, type Room as ClientRoom } from "@colyseus/sdk";
 import type { Server } from "@colyseus/core";
+import { GAME_VERSION } from "@mmo/shared";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { createGameServer, startTown, type Services } from "../src/app.ts";
 import { Accounts } from "../src/auth/accounts.ts";
@@ -46,7 +47,7 @@ export function useGameServer() {
       return { token, accountId: user.accountId };
     },
     async join(token: string, options: object = {}): Promise<Joined> {
-      const room: Joined = await sdk(token).join("town", options);
+      const room: Joined = await sdk(token).join("town", { v: GAME_VERSION, ...options });
       room.onMessage("chat", () => {});
       rooms.push(room);
       await new Promise<void>((resolve) => { if (room.state?.players?.size) resolve(); else room.onStateChange.once(() => resolve()); });

@@ -1,5 +1,7 @@
 import { type Me, api } from "../net/api.ts";
+import { openCredits } from "./credits.ts";
 import { el } from "./dom.ts";
+import { GAME_NAME } from "./gameName.ts";
 
 /** แสดงหน้าเข้าเกมจนกว่าจะล็อกอินหรือสมัครสำเร็จ */
 export function showAuthScreen(root: HTMLElement): Promise<Me> {
@@ -13,12 +15,14 @@ export function showAuthScreen(root: HTMLElement): Promise<Me> {
     const loginTab = el("button", { type: "button" }, "เข้าสู่ระบบ");
     const registerTab = el("button", { type: "button" }, "สมัคร");
     const form = el("form", { className: "panel" },
-      el("h1", {}, "เมืองพิกเซล"),
+      el("h1", {}, GAME_NAME),
       el("div", { className: "tabs" }, loginTab, registerTab),
       el("label", {}, "ชื่อ", username),
       el("label", {}, "รหัสผ่าน", password),
       hint, error, submit);
-    const screen = el("div", { className: "screen" }, form);
+    const credits = el("button", { type: "button", className: "credits-link" }, "เครดิตภาพ");
+    credits.onclick = () => void openCredits(root);
+    const screen = el("div", { className: "screen auth" }, form, credits);
 
     const setMode = (next: typeof mode) => {
       mode = next;

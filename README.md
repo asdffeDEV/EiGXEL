@@ -1,6 +1,6 @@
 # เมืองพิกเซล: เกม MMO RPG บนเว็บ
 
-ตอนนี้อยู่ช่วงที่ 1: สมัคร เดินในเมือง เห็นผู้เล่นอื่น แชต และกลับมายืนที่เดิมได้
+ตอนนี้อยู่ช่วงที่ 1.5: เมือง Dark Fantasy ที่สมัครแล้วเดินในเมือง เห็นผู้เล่นอื่น แชต และกลับมายืนที่เดิมได้
 แผนทั้งหมดอยู่ใน [เอกสารออกแบบ](docs/superpowers/specs/2026-12-30-web-mmorpg-design.md)
 
 ## เล่นในเครื่อง (เกมทดสอบ)
@@ -43,13 +43,18 @@ push ขึ้น branch `main` เมื่อเทสต์ใน GitHub ผ�
 
 ## ขึ้นออนไลน์ครั้งแรก
 
-1. สร้าง repo ส่วนตัวบน GitHub แล้ว push โค้ด
+1. สร้าง repo บน GitHub (repo ปัจจุบันเป็นสาธารณะ ห้ามใส่ความลับ) แล้ว push โค้ด
 2. สร้างโปรเจกต์ที่ [Neon](https://neon.com) เลือกภูมิภาค Singapore (เปลี่ยนทีหลังไม่ได้) แล้วคัดลอก connection string แบบ direct (ไม่ใช่ pooled)
 3. ที่ [Render](https://render.com) เลือก New → Blueprint → repo นี้ แล้ววาง connection string ใน `DATABASE_URL` เว้น `ADMIN_USERNAME` ไว้ก่อน
 4. เปิดเกม สมัครบัญชีของคุณ **แล้วค่อย** ตั้ง `ADMIN_USERNAME` เป็นชื่อนั้น
 
 เครื่องฟรีของ Render หลับเมื่อไม่มีคนเล่น 15 นาที การเปิดครั้งแรกหลังจากนั้นรอราว 1 นาที
 
-ภาพโดย [Kenney](https://www.kenney.nl) (CC0) รายละเอียดใน `client/public/art/CREDITS.md`
-"# EiGXEL" 
-"# EiGXEL" 
+## ภาพในเกม
+
+แนวภาพและเกณฑ์สัญญาอนุญาตอยู่ใน [แบบงานภาพ](docs/superpowers/specs/2026-12-31-dark-fantasy-art-design.md) รายชื่อศิลปินอยู่ในปุ่ม "เครดิตภาพ" ของเกม (`client/public/art/credits.json`)
+ภาพในโฟลเดอร์ `client/public/art/*-sa/` และ `login.png` เป็น CC-BY-SA 3.0 ภาพที่ดัดแปลงต่อต้องใช้สัญญาเดียวกัน
+
+- สร้างไฟล์ภาพใหม่: `python tools/art/build.py` (ต้องมี Python และ Pillow) แล้ว commit ผลลัพธ์
+- `login.png` เป็นภาพถ่ายฉากปราสาทในเกม ถ่ายใหม่เองเมื่อฉากเปลี่ยน
+- วัดความลื่น: รัน `npm run dev` แล้วเปิด http://localhost:5173/?crowd=20

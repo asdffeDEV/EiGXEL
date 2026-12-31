@@ -11,7 +11,9 @@ export default defineConfig({
   fullyParallel: true,
   workers: 2,
   expect: { timeout: 20_000 }, // เบราว์เซอร์ทดสอบวาดภาพด้วย CPU จึงเริ่มช้า
-  use: { actionTimeout: 10_000, baseURL: `http://localhost:${PORT}`, viewport: { width: 800, height: 600 }, locale: "th-TH", trace: "retain-on-failure" },
+  use: { actionTimeout: 10_000, baseURL: `http://localhost:${PORT}`, viewport: { width: 800, height: 600 }, locale: "th-TH", trace: "retain-on-failure",
+    // เครื่อง dev ใช้การ์ดจอวาดได้ เทสต์จึงเร็วขึ้นมาก ส่วน GitHub Actions ไม่มีการ์ดจอ
+    launchOptions: process.platform === "win32" ? { args: ["--use-angle=d3d11", "--enable-gpu"] } : {} },
   webServer: {
     command: "npm run build && npm start",
     url: `http://localhost:${PORT}/healthz`,

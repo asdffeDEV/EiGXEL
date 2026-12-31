@@ -1,0 +1,64 @@
+import { TILE } from "../constants.ts";
+import type { Vec } from "../movement.ts";
+
+/** พื้นที่ชนของสิ่งของแต่ละชนิด หน่วยเป็นช่อง */
+export const FOOTPRINT = {
+  castle: { w: 14, h: 10 },
+  tower: { w: 3, h: 8 },
+  house: { w: 5, h: 4 },
+  gate: { w: 6, h: 2 },
+  fountain: { w: 2, h: 2 },
+  pine: { w: 1, h: 1 },
+  barrel: { w: 1, h: 1 },
+  grave: { w: 1, h: 1 },
+  torch: { w: 1, h: 1 },
+} as const;
+export type ObjectType = keyof typeof FOOTPRINT;
+
+/** x,y คือช่องล่างซ้ายของพื้นที่ชน */
+export interface MapObject { type: ObjectType; x: number; y: number }
+/** x,y หน่วยเดียวกับตำแหน่งผู้เล่น */
+export interface MapLight { x: number; y: number; kind: "torch" | "window" }
+export interface MapGate { x: number; y: number; text: string }
+
+export interface GameMap {
+  id: string;
+  name: string;
+  /** ชื่อธีมที่ไคลเอนต์ใช้เลือกภาพ เซิร์ฟเวอร์ไม่ใช้ */
+  theme: string;
+  /** หน่วยเป็นช่อง */
+  width: number;
+  height: number;
+  /** . หญ้า  , ดิน  s ลานหิน  ~ น้ำ  F ป่าทึบ */
+  tiles: string[];
+  objects: MapObject[];
+  lights: MapLight[];
+  gates: MapGate[];
+  solid: boolean[];
+  spawn: Vec;
+}
+
+const SOLID_GROUND = new Set(["~", "F"]);
+
+export function buildMap({ rows, ...def }: Omit<GameMap, "width" | "height" | "tiles" | "solid"> & { rows: string[] }): GameMap {
+  const width = rows[0]!.length, height = rows.length;
+  if (rows.some((row) => row.length !== width)) throw new Error(`แผนที่ ${def.id}: แถวกว้างไม่เท่ากัน`);
+  const tiles = rows.flatMap((row) => [...row]);
+  const taken = new Set<number>();
+  for (const { type, x, y } of def.objects) {
+    const { w, h } = FOOTPRINT[type];
+    for (let ty = y - h + 1; ty <= y; ty++) {
+      for (let tx = x; tx < x + w; tx++) {
+        if (tx < 0 || ty < 0 || tx >= width || ty >= height) throw new Error(`แผนที่ ${def.id}: ${type} อยู่นอกแผนที่`);
+        const i = ty * width + tx;
+        if (taken.has(i)) throw new Error(`แผนที่ ${def.id}: ${type} ทับของอื่นที่ช่อง ${tx},${ty}`);
+        taken.add(i);
+      }
+    }
+  }
+  return { ...def, width, height, tiles, solid: tiles.map((tile, i) => SOLID_GROUND.has(tile) || taken.has(i)) };
+}
+
+/** แสงของคบเพลิงทุกอันในแผนที่ ลอยอยู่ที่เปลวไฟ */
+export const torchLights = (objects: MapObject[]): MapLight[] =>
+  objects.filter((o) => o.type === "torch").map((o) => ({ x: (o.x + 0.5) * TILE, y: (o.y - 0.5) * TILE, kind: "torch" }));

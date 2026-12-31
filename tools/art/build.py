@@ -1,0 +1,216 @@
+"""สร้างไฟล์ภาพของเกมจากชุดภาพต้นทาง พร้อมเครดิต
+
+รัน: python tools/art/build.py   (ต้องมี Pillow)
+ไฟล์ต้นทางเก็บใน .art-cache/ ซึ่งไม่อยู่ใน git ผลลัพธ์อยู่ใน client/public/art/ และต้อง commit
+"""
+import csv, io, json, urllib.parse, urllib.request, zipfile
+from pathlib import Path
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps
+
+ROOT = Path(__file__).resolve().parents[2]
+CACHE, OUT = ROOT / ".art-cache", ROOT / "client/public/art"
+OGA = "https://opengameart.org/sites/default/files/"
+ULPC_REPO = "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator"
+ULPC = "https://raw.githubusercontent.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator/3afd902e64b7d4a6adba1e418459ac1857f8c6b6/"
+LICENSES = {
+    "OGA-BY 3.0": "https://static.opengameart.org/OGA-BY-3.0.txt",
+    "CC-BY-SA 3.0": "https://creativecommons.org/licenses/by-sa/3.0/",
+}
+credits = []
+
+
+def fetch(url):
+    path = CACHE / urllib.parse.quote(url.split("://")[1], safe="")[-150:]
+    if not path.exists():
+        print("โหลด", url)
+        request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(request, timeout=90) as response:
+            data = response.read()
+        CACHE.mkdir(exist_ok=True)
+        path.write_bytes(data)
+    return path.read_bytes()
+
+
+def image(data):
+    return Image.open(io.BytesIO(data)).convert("RGBA")
+
+
+def save(img, name):
+    if name.startswith("mistkeep") and "torch" not in name:
+        img = ImageEnhance.Color(img).enhance(0.72)   # สีหม่นแบบ Dark Fantasy เท่าภาพเป้าหมายในแบบงานภาพ
+    path = OUT / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path, optimize=True)
+    return name
+
+
+def credit(files, pack, authors, url, license, changes):
+    credits.append(dict(files=files, pack=pack, authors=authors, url=url, license=license,
+                        licenseUrl=LICENSES[license], changes=changes))
+
+
+# ---------- อัศวิน ----------
+rows = {r[0].strip(): r for r in csv.reader(io.StringIO(fetch(ULPC + "CREDITS.csv").decode("utf-8")))}
+
+
+def layer(part):
+    """แผ่น 9x8 ช่อง: แถว 0-3 เดิน, แถว 4-7 ยืน"""
+    sheet = Image.new("RGBA", (576, 512))
+    for name, y in (("walk", 0), ("idle", 256)):
+        key = f"{part}/{name}.png"
+        if "OGA-BY 3.0" not in rows[key][3]:
+            raise SystemExit(f"{key} ไม่มีสัญญา OGA-BY 3.0")
+        sheet.alpha_composite(image(fetch(ULPC + "spritesheets/" + key)), (0, y))
+    return sheet
+
+
+def knight(name, parts, finish=lambda sheet: sheet, changes="รวมชั้นภาพเป็นแผ่นเดียว"):
+    sheet = Image.new("RGBA", (576, 512))
+    for part in parts:
+        sheet.alpha_composite(layer(part))
+    authors = {a.strip() for p in parts for n in ("walk", "idle") for a in rows[f"{p}/{n}.png"][2].split(",")}
+    credit([save(finish(sheet), f"knight/{name}.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(parts),
+           sorted(authors - {""}, key=str.lower), ULPC_REPO, "OGA-BY 3.0", changes)
+
+
+def grey(sheet):
+    alpha = sheet.getchannel("A")
+    value = ImageOps.autocontrast(sheet.convert("L"), mask=alpha.point(lambda a: 255 if a else 0))
+    value = value.point(lambda v: 40 + v * 215 // 255)
+    return Image.merge("RGBA", (value, value, value, alpha))
+
+
+CAPE = "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
+knight("body", ["body/bodies/male", "head/heads/human/male", "legs/armour/plate/male", "feet/armour/plate/male",
+                "torso/armour/plate/male", "arms/armour/plate/male"])
+knight("cape-back", ["cape/tattered/bg"], grey, CAPE)
+knight("cape-front", ["cape/tattered/fg"], grey, CAPE)
+for i, helmet in enumerate(["barbuta/male", "greathelm/male", "sugarloaf/male", "armet/adult"]):
+    knight(f"helmet-{i}", ["hat/helmet/" + helmet])
+
+# ---------- ฉาก: OGA-BY ----------
+base = zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc_base_assets.zip")))
+tiles = lambda name: image(base.read(f"LPC Base Assets/tiles/{name}.png"))
+top, trunk = tiles("treetop"), tiles("trunk")
+pine = Image.new("RGBA", (192, 144))
+for x, box in ((0, (0, 96, 96, 224)), (96, (96, 112, 192, 224))):
+    pine.alpha_composite(trunk.crop((0, 0, 96, 96)), (x, 48))
+    pine.alpha_composite(top.crop(box), (x, 0))
+BASE_URL = "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles"
+credit([save(tiles("grass"), "mistkeep/grass.png"), save(tiles("dirt2"), "mistkeep/dirt.png"),
+        save(tiles("watergrass"), "mistkeep/water.png"), save(pine, "mistkeep/pine.png"),
+        save(tiles("barrel").crop((32, 0, 64, 64)), "mistkeep/barrel.png")],
+       "LPC Base Assets", ["Lanea Zimmerman (Sharm)"], BASE_URL, "OGA-BY 3.0", "ตัด รวมลำต้นกับยอดไม้ และลดความสดของสี")
+
+# ---------- ฉาก: CC-BY-SA ----------
+SA = "CC-BY-SA 3.0"
+HUGH = ["Daniel Armstrong (HughSpectrum)"]
+CASTLE_AUTHORS = ["bluecarrot16", "Hyptosis", "Zabin", "Daniel Cook", "Evert", "Xenodora", "Lanea Zimmerman (Sharm)",
+                  "theidiotmachine", *HUGH]
+credit([save(tiles("castlefloors_outside").crop((32, 96, 96, 160)), "mistkeep-sa/floor.png")],
+       "LPC Base Assets (castle floors)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี")
+credit([save(tiles("castle_lightsources").crop((64, 0, 96, 64)), "mistkeep-sa/torch.png")],
+       "LPC Base Assets (castle lights)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้")
+
+GRASS = (47, 129, 54, 255)
+demo = image(fetch(OGA + "castle-demo-dark.png"))
+extras = image(fetch(OGA + "castle-extras_0.png"))
+castle8 = image(fetch(OGA + "castle8dark.png"))
+spire = {"dark": extras.crop((96, 256, 192, 512)), "red": extras.crop((192, 256, 288, 512))}
+for cone in spire.values():                                   # เศษของกรวยเล็กที่อยู่มุมบน
+    for box in ((0, 0, 35, 33), (61, 0, 96, 33)):
+        ImageDraw.Draw(cone).rectangle(box, fill=(0, 0, 0, 0))
+
+
+def keyed(img):
+    pixels = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            if pixels[x, y] == GRASS:
+                pixels[x, y] = (0, 0, 0, 0)
+    return img
+
+
+# จุด (0, 0) ของ keep ตรงกับ (240, 1440) ในภาพตัวอย่างของชุด
+keep = keyed(demo.crop((240, 1440, 760, 1908)))
+erase = ImageDraw.Draw(keep)
+erase.rectangle((0, 0, 520, 148), fill=(0, 0, 0, 0))          # กำแพงด้านหลังและยอดแหลม
+for x in (69, 357):
+    erase.rectangle((x - 2, 149, x + 97, 203), fill=(0, 0, 0, 0))
+castle = Image.new("RGBA", (448, 500))
+castle.alpha_composite(keep.crop((37, 0, 485, 468)), (0, 32))
+for box in ((129, 486, 191, 500), (256, 486, 319, 500)):      # พื้นดินข้างบันได
+    ImageDraw.Draw(castle).rectangle(box, fill=(0, 0, 0, 0))
+turret = castle.crop((32, 236, 128, 500))
+turret.putdata([(42, 38, 52, a) if red > green * 1.4 else (red, green, blue, a) for red, green, blue, a in turret.get_flattened_data()])
+for x in (69, 357):
+    castle.alpha_composite(spire["red"], (x - 37, 32 + 240 - 256))
+
+tower = Image.new("RGBA", (96, 500))
+tower.alpha_composite(turret, (0, 236))
+tower.alpha_composite(spire["dark"], (0, 32 + 240 - 256))
+tower.alpha_composite(castle8.crop((352, 512, 416, 576)), (16, 422))
+save(tower, "mistkeep-sa/tower.png")
+
+
+def warm(img):
+    """กระจกสีฟ้าซีดเป็นแสงไฟ"""
+    pixels = img.load()
+    for y in range(img.height):
+        for x in range(img.width):
+            r, g, b, a = pixels[x, y]
+            if a and b > 170 and g > 170:
+                pixels[x, y] = (255, 190 + (g - 200) // 3, 96, a)
+    return img
+
+
+warm(castle)
+save(castle, "mistkeep-sa/castle.png")
+house = Image.new("RGBA", (160, 160))
+wall = castle8.crop((8, 104, 72, 184))
+for x in (0, 64, 128):
+    house.alpha_composite(wall.crop((0, 0, min(64, 160 - x), 80)), (x, 80))
+slate = tiles("house").crop((98, 130, 190, 190))
+for x in (0, 92):
+    for y in (4, 64):
+        house.alpha_composite(slate.crop((0, 0, min(92, 160 - x), 60 if y == 4 else 24)), (x, y))
+shade = ImageDraw.Draw(house)
+shade.rectangle((0, 0, 159, 5), fill=(38, 34, 46, 255))
+shade.rectangle((0, 86, 159, 91), fill=(28, 24, 34, 255))
+house.alpha_composite(castle8.crop((352, 512, 416, 576)), (48, 96))
+window = warm(castle8.crop((928, 496, 960, 576))).resize((24, 48), Image.NEAREST)
+for x in (14, 122):
+    house.alpha_composite(window, (x, 100))
+save(house, "mistkeep-sa/house.png")
+# ซุ้มประตูเมือง: กำแพงอิฐ เชิงเทินด้านบน และบานประตูใหญ่
+gate = Image.new("RGBA", (192, 112))
+for x in (0, 64, 128):
+    gate.alpha_composite(wall, (x, 32))
+merlons = castle8.crop((840, 136, 920, 160))
+for x in (0, 80, 160):
+    gate.alpha_composite(merlons.crop((0, 0, min(80, 192 - x), 24)), (x, 10))
+gate.alpha_composite(castle8.crop((352, 512, 416, 576)), (64, 48))
+save(gate, "mistkeep-sa/gate.png")
+credit(["mistkeep-sa/castle.png", "mistkeep-sa/tower.png", "mistkeep-sa/house.png", "mistkeep-sa/gate.png"], "LPC Castle Mega-Pack", CASTLE_AUTHORS,
+       "https://opengameart.org/content/lpc-castle-mega-pack", SA, "ตัด ประกอบ เปลี่ยนสีหน้าต่าง ลดความสดของสี และใช้หลังคาจาก LPC Base Assets")
+
+markers = image(zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc_grave_markers_rework-1.3.zip")))
+                .read("PNG/32x32/grave_markers-shadow.png"))
+graves = Image.new("RGBA", (192, 64))
+for i, box in enumerate([(64, 0, 96, 32), (64, 32, 96, 64), (96, 32, 128, 64), (128, 64, 160, 128), (128, 128, 160, 192), (192, 128, 224, 192)]):
+    cell = markers.crop(box)
+    graves.alpha_composite(cell, (i * 32, 64 - cell.height))
+credit([save(graves, "mistkeep-sa/graves.png")], "LPC Grave Markers Rework",
+       ["Barbara Rivera", "Casper Nilsson", "Carlo Enrico Victoria (Nemisys)", "Tuomo Untinen (Reemax)", "ak-blanc", "Johann C", "Jordan Irwin (AntumDeluge)"],
+       "https://opengameart.org/content/lpc-grave-markers-remix", SA, "ตัดเฉพาะแบบที่ใช้ และลดความสดของสี")
+credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png")], "Statues & Fountains Collection",
+       ["Casper Nilsson", "Daniel Cook", "Rayane Félix (RayaneFLX)", "Wolthera van Hövell tot Westerflier (TheraHedwig)", "Hyptosis", "mold",
+        "Zachariah Husiar (Zabin)", "Clint Bellanger"],
+       "https://opengameart.org/content/statues-fountains-collection", SA, "ลดความสดของสี")
+
+# login.png คือภาพถ่ายฉากปราสาทในเกม ถ่ายใหม่เมื่อฉากเปลี่ยน
+scene = [c for c in credits if c["files"][0].startswith("mistkeep")]
+credit(["login.png"], "ภาพหน้าล็อกอิน: " + ", ".join(c["pack"] for c in scene),
+       sorted({a for c in scene for a in c["authors"]}, key=str.lower), BASE_URL, SA, "ประกอบเป็นฉากและใส่แสง")
+(OUT / "credits.json").write_text(json.dumps(credits, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+print(len(credits), "เครดิต")
