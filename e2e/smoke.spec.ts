@@ -2,7 +2,12 @@ import { type Browser, type Page, expect, test } from "@playwright/test";
 
 type Position = { x: number; y: number };
 const position = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __game?: { serverPosition(): Position | undefined } }).__game?.serverPosition());
+  page.evaluate(() => (window as unknown as { __game?: { serverPosition(): Position | undefined } }).__game?.serverPosition())
+    .catch((error: Error) => {
+      // เกมโหลดหน้าใหม่เองได้ ถ้าถามตรงจังหวะนั้นถือว่ายังไม่พร้อม
+      if (error.message.includes("Execution context was destroyed")) return undefined;
+      throw error;
+    });
 
 // ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
