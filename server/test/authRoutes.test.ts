@@ -15,7 +15,7 @@ let ready: boolean;
 
 async function serve(production: boolean) {
   const app = express();
-  configureExpress(app, { accounts: new Accounts(t.db), production, isReady: () => ready });
+  configureExpress(app, { accounts: new Accounts(t.db), production, isReady: () => ready, enter: async () => "town" });
   http = createServer(app).listen(0);
   await new Promise((r) => http.once("listening", r));
   base = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;

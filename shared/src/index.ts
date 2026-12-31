@@ -3,6 +3,7 @@ export * from "./protocol.ts";
 export * from "./movement.ts";
 export * from "./maps/types.ts";
 export { TOWN } from "./maps/town.ts";
+export * from "./maps/zones.ts";
 export * from "./combat/stats.ts";
 export * from "./combat/damage.ts";
 export * from "./combat/skills.ts";

@@ -12,6 +12,10 @@ export const Player = schema({
 }, "Player");
 export type Player = SchemaType<typeof Player>;
 
-/** key คือ sessionId */
-export const TownState = schema({ players: t.map(Player) }, "TownState");
-export type TownState = SchemaType<typeof TownState>;
+export const ZoneState = schema({
+  /** key คือ sessionId */
+  players: t.map(Player),
+  /** จำนวนคนออนไลน์ทุกพื้นที่ */
+  online: t.uint16(),
+}, "ZoneState");
+export type ZoneState = SchemaType<typeof ZoneState>;

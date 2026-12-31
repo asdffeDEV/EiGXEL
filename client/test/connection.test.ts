@@ -28,7 +28,7 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); });
 
 it("แปลรหัสปิดเป็นการกระทำ", () => {
-  expect([4100, 4101, 4102, 1006, 1001, 4001].map(closeAction)).toEqual(["replaced", "idle", "banned", "rejoin", "rejoin", "rejoin"]);
+  expect([4100, 4101, 4102, 4103, 1006, 1001, 4001].map(closeAction)).toEqual(["replaced", "idle", "banned", "travel", "rejoin", "rejoin", "rejoin"]);
 });
 
 it("เข้าเกมแล้ว online และหลุดชั่วคราวแล้วกลับมา", async () => {
@@ -100,4 +100,22 @@ it("ออกเองแล้วไม่ต่อใหม่ และกด
   rooms[0]!.onLeave.emit(4000);
   await vi.advanceTimersByTimeAsync(60_000);
   expect(join).toHaveBeenCalledTimes(1);
+});
+
+it("ข้ามพื้นที่แล้วเข้าใหม่ทันทีโดยไม่รอ และบอกว่ากำลังเดินทาง", async () => {
+  await connection.start();
+  rooms[0]!.onLeave.emit(4103);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(join).toHaveBeenLastCalledWith(true);
+  expect(statuses).toEqual(["connecting", "online", "travelling", "online"]);
+});
+
+it("ห้องปลายทางเพิ่งปิดพอดี ลองใหม่จนเข้าได้ ไม่ค้างหน้าเดินทาง", async () => {
+  await connection.start();
+  join.mockRejectedValueOnce(Object.assign(new Error("no rooms found"), { code: 4210 }))
+    .mockRejectedValueOnce(Object.assign(new Error("ตัวละครอยู่อีกพื้นที่"), { code: 4104 }));
+  rooms[0]!.onLeave.emit(4103);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(statuses.at(-1)).toBe("online");
 });

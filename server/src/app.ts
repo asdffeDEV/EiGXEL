@@ -2,19 +2,22 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Server, defineRoom, defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
-import { CLOSE } from "@mmo/shared";
+import { CLOSE, ZONES, type ZoneId } from "@mmo/shared";
 import express, { type Application, type NextFunction, type Request, type Response } from "express";
 import type { Accounts } from "./auth/accounts.ts";
 import { authRoutes } from "./auth/routes.ts";
 import type { CharacterSaver } from "./characters/saver.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/db.ts";
-import { TownRoom } from "./rooms/TownRoom.ts";
+import { ZoneRoom } from "./rooms/ZoneRoom.ts";
+import { World } from "./world/World.ts";
 
 export interface ExpressDeps {
   accounts: Accounts;
   production: boolean;
   isReady: () => boolean;
+  /** คืนพื้นที่ที่ตัวละครอยู่ พร้อมเปิดห้องให้ */
+  enter: (accountId: string) => Promise<ZoneId>;
   /** โฟลเดอร์หน้าเว็บที่ build แล้ว */
   webDir?: string;
 }
@@ -57,22 +60,24 @@ export interface Services {
 }
 
 export function createGameServer(services: Services, options: { gracefullyShutdown?: boolean } = {}): Server {
-  TownRoom.services = services;
-  // ไม่ให้ไคลเอนต์สร้างห้องเอง เมืองต้องมีสำเนาเดียว
+  const world = new World(services);
+  ZoneRoom.world = world;
+  // ไม่ให้ไคลเอนต์สร้างห้องเอง แต่ละพื้นที่ต้องมีสำเนาเดียว
   matchMaker.controller.exposedMethods = ["join", "reconnect"];
   const server = defineServer({
     greet: false,
     gracefullyShutdown: options.gracefullyShutdown ?? true,
     transport: new WebSocketTransport({ maxPayload: 4096 }),
-    rooms: { town: defineRoom(TownRoom) },
+    rooms: Object.fromEntries(Object.keys(ZONES).map((zone) => [zone, defineRoom(ZoneRoom)])),
     express: (app) => configureExpress(app, {
       accounts: services.accounts,
       production: services.config.production,
-      isReady: () => TownRoom.current !== undefined,
+      isReady: () => world.rooms.has("town"),
+      enter: (accountId) => world.enter(accountId),
       webDir: fileURLToPath(new URL("../../client/dist", import.meta.url)),
     }),
   });
-  services.saver.onLost((accountId) => TownRoom.current?.kickAccount(accountId, CLOSE.REPLACED));
+  services.saver.onLost((accountId) => world.kickAccount(accountId, CLOSE.REPLACED));
   server.onBeforeShutdown(async () => {
     services.saver.stop();
     await services.saver.flushAll();
@@ -82,5 +87,5 @@ export function createGameServer(services: Services, options: { gracefullyShutdo
 
 /** เรียกหลัง server.listen */
 export async function startTown(): Promise<void> {
-  await matchMaker.createRoom("town", {});
+  await ZoneRoom.world.ensureZone("town");
 }

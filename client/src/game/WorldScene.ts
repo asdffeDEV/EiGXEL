@@ -1,4 +1,4 @@
-import { TICK_RATE, TILE, TOWN, type MoveInput } from "@mmo/shared";
+import { type GameMap, TICK_RATE, TILE, ZONES, type MoveInput, type ZoneId } from "@mmo/shared";
 import * as Phaser from "phaser";
 import type { GameRoom } from "../net/connection.ts";
 import { Atmosphere } from "./Atmosphere.ts";
@@ -11,7 +11,7 @@ import { themeOf } from "./themes/index.ts";
 
 const TICK_MS = 1000 / TICK_RATE;
 
-export class TownScene extends Phaser.Scene {
+export class WorldScene extends Phaser.Scene {
   /** false = หยุดเดินล่วงหน้า ใช้ตอนการเชื่อมต่อหลุด */
   online = false;
   readonly created: Promise<void>;
@@ -19,49 +19,62 @@ export class TownScene extends Phaser.Scene {
   private failLoading!: (error: Error) => void;
   private room: GameRoom | undefined;
   private predictor: Predictor | undefined;
-  private view!: MapView;
-  private atmosphere!: Atmosphere;
-  private readonly theme = themeOf(TOWN.theme);
+  private map: GameMap = ZONES.town;
+  private view: MapView | undefined;
+  private atmosphere: Atmosphere | undefined;
+  private brightness = 50;
   private readonly avatars = new Map<string, Avatar>();
   private accumulator = 0;
 
   constructor(private readonly keyboard: Keyboard) {
-    super("town");
+    super("world");
     this.created = new Promise((resolve, reject) => { this.markCreated = resolve; this.failLoading = reject; });
   }
 
   preload(): void {
     this.load.on("loaderror", () => this.failLoading(new Error("โหลดภาพไม่สำเร็จ กำลังลองใหม่...")));
-    loadTheme(this, this.theme);
+    for (const theme of new Set(Object.values(ZONES).map((zone) => themeOf(zone.theme)))) loadTheme(this, theme);
     loadKnight(this);
   }
 
   create(): void {
     if (this.load.totalFailed > 0) return;
-    this.view = new MapView(this, TOWN, this.theme);
-    this.atmosphere = new Atmosphere(this, TOWN, this.theme, matchMedia("(prefers-reduced-motion: reduce)").matches);
-    const camera = this.cameras.main;
-    camera.setBounds(0, 0, TOWN.width * TILE, TOWN.height * TILE).setRoundPixels(true);
-    const fit = () => {
-      camera.setZoom(cameraZoom(this.scale.width, this.scale.height, TOWN));
-      this.view.setTextResolution(this.textResolution());
-      for (const avatar of this.avatars.values()) avatar.setTextResolution(this.textResolution());
-    };
-    this.scale.on("resize", fit);
-    fit();
+    this.cameras.main.setRoundPixels(true);
+    this.scale.on("resize", () => this.fit());
     this.markCreated();
+  }
+
+  /** รื้อฉากเดิมทั้งหมดแล้วสร้างพื้นที่ใหม่ */
+  private showZone(zone: ZoneId): void {
+    if (this.view && this.map.id === zone) return;
+    this.view?.destroy();
+    this.atmosphere?.destroy();
+    this.map = ZONES[zone];
+    const theme = themeOf(this.map.theme);
+    this.view = new MapView(this, this.map, theme);
+    this.atmosphere = new Atmosphere(this, this.map, theme, matchMedia("(prefers-reduced-motion: reduce)").matches);
+    this.atmosphere.brightness = this.brightness;
+    this.cameras.main.setBounds(0, 0, this.map.width * TILE, this.map.height * TILE);
+    this.fit();
+  }
+
+  private fit(): void {
+    this.cameras.main.setZoom(cameraZoom(this.scale.width, this.scale.height, this.map));
+    this.view?.setTextResolution(this.textResolution());
+    for (const avatar of this.avatars.values()) avatar.setTextResolution(this.textResolution());
   }
 
   useRoom(room: GameRoom): void {
     for (const id of [...this.avatars.keys()]) this.removeAvatar(id);
     this.room = room;
     this.predictor = undefined;
+    this.showZone(room.name as ZoneId);
     room.onStateChange((state) => {
       if (this.room !== room) return;
       const now = performance.now();
       state.players.forEach((player, id) => {
         if (id === room.sessionId) {
-          this.predictor ??= new Predictor(TOWN, player, player.lastSeq);
+          this.predictor ??= new Predictor(this.map, player, player.lastSeq);
           this.predictor.reconcile(player, player.lastSeq);
         } else {
           this.avatars.get(id)?.track.push(player, now);
@@ -71,7 +84,8 @@ export class TownScene extends Phaser.Scene {
   }
 
   setBrightness(value: number): void {
-    this.atmosphere.brightness = value;
+    this.brightness = value;
+    if (this.atmosphere) this.atmosphere.brightness = value;
   }
 
   /** ตำแหน่งตัวเองตามที่เซิร์ฟเวอร์ยืนยัน */
@@ -108,8 +122,8 @@ export class TownScene extends Phaser.Scene {
       avatar.place(player, position, now);
       if (mine) {
         this.cameras.main.centerOn(position.x, position.y);
-        this.view.update(position);
-        this.atmosphere.update(now, position);
+        this.view?.update(position);
+        this.atmosphere?.update(now, position);
       }
     });
     for (const id of [...this.avatars.keys()]) if (!present.has(id)) this.removeAvatar(id);

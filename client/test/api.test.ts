@@ -40,3 +40,10 @@ it("เซิร์ฟเวอร์พร้อมอยู่แล้วไ�
   await vi.advanceTimersByTimeAsync(5000);
   expect(onWaiting).not.toHaveBeenCalled();
 });
+
+it("ถามพื้นที่ก่อนเข้า และเซสชันหมดอายุได้ error รหัส 401", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ zone: "field" }));
+  expect(await api.enter()).toBe("field");
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "กรุณาเข้าสู่ระบบ" }, { status: 401 }));
+  await expect(api.enter()).rejects.toMatchObject({ code: 401 });
+});

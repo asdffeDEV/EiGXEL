@@ -1,9 +1,9 @@
 import * as Phaser from "phaser";
 import type { Keyboard } from "./keyboard.ts";
-import { TownScene } from "./TownScene.ts";
+import { WorldScene } from "./WorldScene.ts";
 
-export async function startGame(parent: HTMLElement, keyboard: Keyboard): Promise<TownScene> {
-  const scene = new TownScene(keyboard);
+export async function startGame(parent: HTMLElement, keyboard: Keyboard): Promise<WorldScene> {
+  const scene = new WorldScene(keyboard);
   new Phaser.Game({
     type: Phaser.AUTO,
     parent,

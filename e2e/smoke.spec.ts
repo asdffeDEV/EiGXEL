@@ -136,3 +136,30 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
   await expect.poll(() => position(page)).toBeTruthy();
   await expect(page.getByText("กำลังโหลดภาพ")).toBeHidden();
 });
+
+/** เดินจนเงื่อนไขเป็นจริง */
+async function walk(page: Page, key: string, done: (p: Position) => boolean) {
+  await page.keyboard.down(key);
+  await expect.poll(async () => done((await position(page)) ?? { x: NaN, y: NaN }), { intervals: [50], timeout: 20_000 }).toBe(true);
+  await page.keyboard.up(key);
+}
+async function goToField(page: Page) {
+  await walk(page, "KeyA", (p) => p.x < 352);
+  await walk(page, "KeyW", (p) => p.y < 336);
+  await walk(page, "KeyA", (p) => p.x < 132);
+  await walk(page, "KeyW", (p) => p.y < 215);
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".hud strong")).toHaveText("ทุ่งรอบเมือง");
+}
+
+test("กด E ที่ประตูไปทุ่ง รีเฟรชแล้วยังอยู่ทุ่ง และกลับเมืองได้", async ({ browser }) => {
+  const page = await enter(browser, "ranger");
+  await goToField(page);
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.reload();
+  await expect(page.locator(".hud strong")).toHaveText("ทุ่งรอบเมือง");
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก");
+  await expect.poll(() => position(page)).toBeTruthy();
+});

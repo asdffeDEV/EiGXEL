@@ -2,11 +2,11 @@ import type { Room } from "@colyseus/sdk";
 import { CLOSE } from "@mmo/shared";
 
 export interface PlayerView { name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean }
-export type TownView = { players: Map<string, PlayerView> };
-export type GameRoom = Room<any, TownView>;
+export type ZoneView = { players: Map<string, PlayerView>; online: number };
+export type GameRoom = Room<any, ZoneView>;
 
-export type CloseAction = "rejoin" | "replaced" | "idle" | "banned";
-export type Status = "connecting" | "online" | "reconnecting" | "replaced" | "idle" | "banned" | "signed_out";
+export type CloseAction = "rejoin" | "travel" | "replaced" | "idle" | "banned";
+export type Status = "connecting" | "online" | "reconnecting" | "travelling" | "replaced" | "idle" | "banned" | "signed_out";
 
 const MAX_DELAY_MS = 10_000;
 
@@ -14,6 +14,7 @@ export function closeAction(code: number): CloseAction {
   if (code === CLOSE.REPLACED) return "replaced";
   if (code === CLOSE.IDLE) return "idle";
   if (code === CLOSE.BANNED) return "banned";
+  if (code === CLOSE.TRAVEL) return "travel";
   return "rejoin";
 }
 
@@ -47,7 +48,7 @@ export class Connection {
   private async connect(status: Status): Promise<void> {
     this.setStatus(status);
     // ผู้ใช้ไม่ได้กดเอง เซิร์ฟเวอร์จึงไม่ให้แย่งที่จากแท็บอื่น
-    const auto = status === "reconnecting";
+    const auto = status !== "connecting";
     for (let delay = 1000; !this.stopped; delay = Math.min(delay * 2, MAX_DELAY_MS)) {
       try {
         await this.wait();
@@ -72,6 +73,7 @@ export class Connection {
       this.room = undefined;
       const action = closeAction(code);
       if (action === "rejoin") void this.run("reconnecting");
+      else if (action === "travel") void this.run("travelling");
       else this.setStatus(action);
     });
     for (const listener of this.roomListeners) listener(room);

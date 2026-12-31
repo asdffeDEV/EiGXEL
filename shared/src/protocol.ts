@@ -6,5 +6,5 @@ export type ChatSend = { text: string };
 /** server → client "chat" */
 export type ChatEvent = { kind: "player" | "system"; from?: string; text: string };
 
-/** WebSocket close code ที่ไคลเอนต์ต้องไม่ต่อใหม่เอง */
-export const CLOSE = { REPLACED: 4100, IDLE: 4101, BANNED: 4102 } as const;
+/** WebSocket close code ของเกม TRAVEL และ WRONG_ZONE ให้ถามพื้นที่แล้วเข้าใหม่ทันที ที่เหลือห้ามต่อใหม่เอง */
+export const CLOSE = { REPLACED: 4100, IDLE: 4101, BANNED: 4102, TRAVEL: 4103, WRONG_ZONE: 4104 } as const;

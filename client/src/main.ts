@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type ChatEvent, GAME_VERSION, TOWN } from "@mmo/shared";
+import { type ChatEvent, GAME_VERSION, ZONES, type ZoneId } from "@mmo/shared";
 import { Keyboard } from "./game/keyboard.ts";
 import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
@@ -22,7 +22,7 @@ const tab = crypto.getRandomValues(new Uint32Array(2)).join("-");
 
 const overlay = new Overlay(ui, () => void connection.start());
 const connection = new Connection(
-  (auto) => sdk.join("town", { v: GAME_VERSION, tab, auto }) as Promise<GameRoom>,
+  async (auto) => sdk.join(await api.enter(), { v: GAME_VERSION, tab, auto }) as Promise<GameRoom>,
   () => waitForServer(() => overlay.message(WAKING)),
 );
 connection.onStatus((status, detail) => {
@@ -43,7 +43,7 @@ async function main() {
   scene.setBrightness(brightness);
   let currentRoom: GameRoom | undefined;
   const chat = new ChatBox(ui, (text) => currentRoom?.send("chat", { text }), (typing) => { keyboard.enabled = !typing; });
-  const hud = new Hud(ui, TOWN.name, async () => {
+  const hud = new Hud(ui, async () => {
     chat.available = keyboard.enabled = false;
     await openSettings(ui, username, {
       brightness,
@@ -57,11 +57,13 @@ async function main() {
     chat.available = scene.online;
     keyboard.enabled = true;
   });
+  keyboard.onPress((key) => { if (key === "KeyE") currentRoom?.send("use", {}); });
   connection.onRoom((room) => {
     currentRoom = room;
+    hud.setZone(ZONES[room.name as ZoneId].name);
     scene.useRoom(room);
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
-    room.onStateChange((state) => hud.setOnline([...state.players.values()].filter((p) => p.online).length));
+    room.onStateChange((state) => hud.setOnline(state.online));
   });
   connection.onStatus((status) => {
     scene.online = chat.available = status === "online";

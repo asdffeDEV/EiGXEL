@@ -1,17 +1,17 @@
 import type { AddressInfo } from "node:net";
 import { ColyseusSDK, type Room as ClientRoom } from "@colyseus/sdk";
 import type { Server } from "@colyseus/core";
-import { GAME_VERSION } from "@mmo/shared";
+import { GAME_VERSION, type ZoneId } from "@mmo/shared";
 import { afterAll, beforeAll, beforeEach } from "vitest";
 import { createGameServer, startTown, type Services } from "../src/app.ts";
 import { Accounts } from "../src/auth/accounts.ts";
 import { PgCharacterRepo } from "../src/characters/repo.ts";
 import { CharacterSaver } from "../src/characters/saver.ts";
-import { TownRoom } from "../src/rooms/TownRoom.ts";
-import type { TownState } from "../src/rooms/schema.ts";
+import { ZoneRoom } from "../src/rooms/ZoneRoom.ts";
+import type { ZoneState } from "../src/rooms/schema.ts";
 import { useTestDb } from "./testDb.ts";
 
-export type Joined = ClientRoom<any, TownState>;
+export type Joined = ClientRoom<any, ZoneState>;
 
 /** เซิร์ฟเวอร์จริงบนพอร์ตสุ่ม ผู้ดูแลชื่อ boss */
 export function useGameServer() {
@@ -41,13 +41,17 @@ export function useGameServer() {
   const sdk = (token?: string) => new ColyseusSDK(game.url, token ? { headers: { cookie: `sid=${token}` } } : {});
   return Object.assign(game, {
     sdk,
-    room: () => TownRoom.current!,
+    room: (zone: ZoneId = "town") => ZoneRoom.world.rooms.get(zone)!,
+    world: () => ZoneRoom.world,
+    enter: async (token: string) => (await fetch(`${game.url}/api/enter`, { method: "POST", headers: { cookie: `sid=${token}` } })).json() as Promise<{ zone: ZoneId }>,
     async signUp(name: string) {
       const { token, user } = await game.services.accounts.register(name, "password1");
       return { token, accountId: user.accountId };
     },
+    /** เข้าแบบไคลเอนต์จริง: ถามพื้นที่ก่อนแล้วจึง join */
     async join(token: string, options: object = {}): Promise<Joined> {
-      const room: Joined = await sdk(token).join("town", { v: GAME_VERSION, ...options });
+      const { zone } = await this.enter(token);
+      const room: Joined = await sdk(token).join(zone, { v: GAME_VERSION, ...options });
       room.onMessage("chat", () => {});
       rooms.push(room);
       await new Promise<void>((resolve) => { if (room.state?.players?.size) resolve(); else room.onStateChange.once(() => resolve()); });
