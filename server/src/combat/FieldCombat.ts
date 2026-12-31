@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import {
-  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, inArc, isBlocked, rollHit, slide, xpForKill,
+  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { Monster } from "./Monster.ts";
@@ -109,6 +110,10 @@ export class FieldCombat {
     this.events.push({ t: "die", id: monster.id });
     for (const fighter of fighters) {
       if ((monster.damageBy.get(fighter.accountId) ?? 0) < monster.stats.hp * REWARD_SHARE) continue;
+      const gold = goldForKill(monster.level);
+      const item = rollDrop(monster.level, this.random, randomUUID);
+      fighter.bag.earn(gold);
+      fighter.loot.push({ gold, item, sold: item && fighter.bag.add(item).sold });
       if (fighter.gainXp(xpForKill(monster.level))) this.events.push({ t: "level", id: fighter.id, level: fighter.level });
     }
   }

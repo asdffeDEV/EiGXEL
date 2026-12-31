@@ -375,3 +375,21 @@ describe("ของและการฟื้นฟู", () => {
     expect(Math.abs(swings(1) - 120)).toBeLessThanOrEqual(1);
   });
 });
+
+describe("รางวัล", () => {
+  it("สองคนช่วยกันฆ่าได้ทองทั้งคู่และสุ่มของแยกกัน คนที่ตีไม่ถึง 10% ไม่ได้", () => {
+    const rolls = { on: false, count: 0 };
+    // หลังมอนสเตอร์ตาย คนแรกสุ่มได้ของ คนที่สองไม่ได้
+    const game = setup(arena(spawn("goblin", 8)), () => (rolls.on && rolls.count++ === 0 ? 0.01 : 0.5));
+    const { monster } = game;
+    const [a, b, c] = ["a", "b", "c"].map((id) => game.add(id, monster.x, monster.y + 200, 5));
+    monster.damageBy.set(a!.accountId, monster.stats.hp * 0.8).set(b!.accountId, monster.stats.hp * 0.1).set(c!.accountId, monster.stats.hp * 0.09);
+    monster.hp = 0;
+    rolls.on = true;
+    game.run(TICK);
+    expect([a, b, c].map((f) => f!.bag.gold)).toEqual([8, 8, 0]);
+    expect([a, b, c].map((f) => f!.bag.items.length)).toEqual([1, 0, 0]);
+    expect(a!.loot).toEqual([{ gold: 8, item: a!.bag.items[0], sold: undefined }]);
+    expect([b!.loot, c!.loot]).toEqual([[{ gold: 8, item: undefined, sold: undefined }], []]);
+  });
+});

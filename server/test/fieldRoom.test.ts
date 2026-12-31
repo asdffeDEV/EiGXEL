@@ -1,4 +1,4 @@
-import { CLOSE, DASH, type FxEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
+import { type BagEvent, CLOSE, DASH, type FxEvent, type Item, type LootEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
@@ -21,6 +21,13 @@ async function enterField(name: string, columns: { level?: number; xp?: number; 
   room.onMessage("fx", (events: FxEvent[]) => fx.push(...events));
   return { token, accountId, room, fx };
 }
+const listen = <T>(room: Joined, type: string) => { const seen: T[] = []; room.onMessage(type, (event: T) => seen.push(event)); return seen; };
+const bagInDb = async (accountId: string) =>
+  (await game.t.db.query<{ gold: number; potions: number; items: Item[] }>("select gold, potions, items from characters where account_id = $1", [accountId]))[0]!;
+const sword: Item = { id: "sword", slot: "weapon", level: 4, rarity: "good", stats: { atk: 9, haste: 0.05 }, on: false };
+const give = (accountId: string, gold: number, items: Item[]) =>
+  game.t.db.query("update characters set gold = $2, items = $3::text::jsonb where account_id = $1", [accountId, gold, JSON.stringify(items)]);
+
 /** วางสไลม์หนึ่งตัวไว้ข้างผู้เล่น ที่เหลือเอาออก */
 function dummy(room: Joined, hp: number) {
   const { monsters } = field().combat;
@@ -137,3 +144,76 @@ it("ใช้สกิลและพุ่งผ่านเครือข่�
   await vi.waitFor(() => expect(me(room)).toMatchObject({ x: MEADOW.x + 64, y: MEADOW.y, lastSeq: 4, guarding: true }));
   expect(fx.flatMap((e) => (e.t === "swing" ? [e.skill] : [])).sort()).toEqual([2, 3]);
 });
+
+it("ฆ่าแล้วได้ทองและของ ของอยู่ในฐานข้อมูลทันที และคนอื่นไม่เห็นกระเป๋าเรา", async () => {
+  const { room, accountId } = await enterField("nari");
+  const other = (await enterField("other")).room;
+  const [mine, theirs, loot, theirLoot] = [listen<BagEvent>(room, "bag"), listen<BagEvent>(other, "bag"), listen<LootEvent>(room, "loot"), listen<LootEvent>(other, "loot")];
+  room.send("sync", {});
+  other.send("sync", {});
+  await vi.waitFor(() => expect([mine.length, theirs.length]).toEqual([1, 1]));
+  expect(mine[0]).toEqual({ gold: 0, potions: 3, items: [], stats: playerStats(1) });
+  const slime = dummy(room, 1);
+  const random = vi.spyOn(field().combat as unknown as { random: () => number }, "random").mockReturnValue(0.05);
+  room.send("aim", { angle: 0, attacking: true });
+  await vi.waitFor(() => expect(loot).toHaveLength(1));
+  random.mockRestore();
+  room.send("aim", { angle: 0, attacking: false });
+  await vi.waitFor(() => expect(mine.at(-1)).toMatchObject({ gold: slime.level, items: [loot[0]!.item] }));
+  await vi.waitFor(async () => expect(await bagInDb(accountId)).toEqual({ gold: slime.level, potions: 3, items: [loot[0]!.item] }), { timeout: 1500 });
+  expect(theirLoot).toEqual([]);
+  expect(theirs.every((bag) => bag.gold === 0)).toBe(true);
+  expect(Object.keys(me(other).toJSON())).not.toEqual(expect.arrayContaining(["gold"]));
+  expect(JSON.stringify(other.state.toJSON())).not.toMatch(/gold|items|potions/);
+});
+
+it("ใส่ของและดื่มยาผ่านข้อความ ค่าพลังเปลี่ยนและเซฟทันที", async () => {
+  const { room, accountId, token } = await enterField("nari", { hp: 20 });
+  await room.leave();
+  await vi.waitFor(() => expect(game.world().seats()).toHaveLength(0));
+  await give(accountId, 0, [sword]);
+  const again = await game.join(token);
+  const bags = listen<BagEvent>(again, "bag");
+  again.send("sync", {});
+  again.send("item", { do: "equip", id: "sword" });
+  await vi.waitFor(() => expect(bags.at(-1)).toMatchObject({ items: [{ id: "sword", on: true }], stats: { atk: playerStats(1).atk + 9, haste: 0.05 } }));
+  again.send("item", { do: "drink" });
+  await vi.waitFor(() => expect(bags.at(-1)!.potions).toBe(2));
+  await vi.waitFor(async () => expect(await bagInDb(accountId)).toMatchObject({ potions: 2, items: [{ on: true }] }), { timeout: 1500 });
+  // ต่อเน็ตกลับหรือรีเฟรชแล้วขอใหม่ได้เสมอ
+  const count = bags.length;
+  again.send("sync", {});
+  await vi.waitFor(() => expect(bags.length).toBe(count + 1));
+  expect(bags.at(-1)).toEqual(bags.at(-2));
+});
+
+it("ข้อความของที่ผิดรูปแบบ รหัสที่ไม่มี และส่งรัว ไม่มีผลและไม่ทำให้หลุด", async () => {
+  const { room, accountId } = await enterField("nari");
+  const bags = listen<BagEvent>(room, "bag");
+  room.send("sync", {});
+  for (const message of [null, "x", {}, { do: "equip" }, { do: "equip", id: 5 }, { do: "equip", id: "none" }, { do: "sell", id: "x" }, { do: "give", gold: 999 }]) room.send("item", message);
+  for (let i = 0; i < 20; i++) room.send("item", { do: "unequip", id: "none" });
+  room.send("move", { seq: 1, dx: 1, dy: 0 });
+  await vi.waitFor(() => expect(me(room).lastSeq).toBe(1));
+  expect(bags).toHaveLength(1);
+  expect(await bagInDb(accountId)).toMatchObject({ gold: 0, items: [] });
+});
+
+it("ตายแล้วทองลด 5% ครั้งเดียว ของยังครบเมื่อเกิดใหม่ในเมือง", async () => {
+  const { room, accountId, token } = await enterField("nari");
+  await room.leave();
+  await vi.waitFor(() => expect(game.world().seats()).toHaveLength(0));
+  await give(accountId, 200, [{ ...sword, on: true }]);
+  const again = await game.join(token);
+  const loot = listen<LootEvent>(again, "loot");
+  again.send("sync", {});
+  await die(again);
+  const left = closed(again);
+  await vi.waitFor(async () => expect(await bagInDb(accountId)).toMatchObject({ gold: 190, items: [{ id: "sword", on: true }] }), { timeout: 1500 });
+  expect(await left).toBe(CLOSE.TRAVEL);
+  expect(loot).toEqual([{ gold: -10 }]);
+  const town = await game.join(token);
+  const bags = listen<BagEvent>(town, "bag");
+  town.send("sync", {});
+  await vi.waitFor(() => expect(bags[0]).toMatchObject({ gold: 190, stats: { atk: playerStats(1).atk + 9 } }));
+}, 15_000);

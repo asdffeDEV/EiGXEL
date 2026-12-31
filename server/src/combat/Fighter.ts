@@ -1,6 +1,6 @@
 import {
   BASIC_ATTACK, DASH, GUARD, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, type SkillInput, type SkillSlot,
-  type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
+  type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
   playerStats, POTION, stepInput, withItems, WOUND,
 } from "@mmo/shared";
 import { Bag } from "../characters/Bag.ts";
@@ -33,6 +33,8 @@ export class Fighter {
   facing: string = "down";
   /** ท่าที่เริ่มใน tick นี้ */
   casts: { slot: SkillSlot; angle: number }[] = [];
+  /** ของที่ได้ใน tick นี้ รอห้องส่งให้เจ้าของ */
+  loot: LootEvent[] = [];
   /** จุดที่พุ่งผ่านใน tick นี้ */
   trail: Vec[] = [];
   /** มอนสเตอร์ที่การพุ่งครั้งนี้โดนแล้ว */
