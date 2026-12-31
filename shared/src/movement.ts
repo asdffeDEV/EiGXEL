@@ -2,20 +2,11 @@ import { HITBOX, TICK_RATE, TILE, WALK_SPEED } from "./constants.ts";
 
 export type Vec = { x: number; y: number };
 
-export interface GameMap {
-  id: string;
-  name: string;
-  /** หน่วยเป็นช่อง */
-  width: number;
-  height: number;
-  solid: boolean[];
-  tiles: string[];
-  /** หน่วยเป็นพิกเซล */
-  spawn: Vec;
-}
+/** ส่วนของแผนที่ที่ใช้คำนวณการเดิน หน่วยเป็นช่อง */
+export interface Grid { width: number; height: number; solid: boolean[] }
 
 /** x,y คือกึ่งกลาง hitbox ที่เท้า */
-export function isBlocked(map: GameMap, x: number, y: number): boolean {
+export function isBlocked(map: Grid, x: number, y: number): boolean {
   const left = Math.floor((x - HITBOX.w / 2) / TILE);
   const right = Math.ceil((x + HITBOX.w / 2) / TILE) - 1;
   const top = Math.floor((y - HITBOX.h / 2) / TILE);
@@ -30,7 +21,7 @@ export function isBlocked(map: GameMap, x: number, y: number): boolean {
 }
 
 /** เดินหนึ่ง tick แยกแกน x/y เพื่อให้ไถลตามกำแพงได้ ใช้ทั้งเซิร์ฟเวอร์และไคลเอนต์ */
-export function stepMove(map: GameMap, pos: Vec, dx: number, dy: number): Vec {
+export function stepMove(map: Grid, pos: Vec, dx: number, dy: number): Vec {
   const length = Math.hypot(dx, dy);
   if (length === 0) return { x: pos.x, y: pos.y };
   const step = WALK_SPEED / TICK_RATE / length;

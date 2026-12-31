@@ -1,7 +1,6 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import {
-  CHAT_INTERVAL_MS, type ChatEvent, CLOSE, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, TOWN, isBlocked, stepMove,
-} from "@mmo/shared";
+  CHAT_INTERVAL_MS, type ChatEvent, CLOSE, GAME_VERSION, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, TOWN, isBlocked, stepMove, } from "@mmo/shared";
 import { z } from "zod";
 import type { Services } from "../app.ts";
 import type { SessionUser } from "../auth/accounts.ts";
@@ -12,8 +11,8 @@ import { InputQueue } from "./inputQueue.ts";
 import { Player, TownState } from "./schema.ts";
 
 const Axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
-/** tab: รหัสประจำแท็บ, auto: ต่อใหม่เองโดยผู้ใช้ไม่ได้กด */
-const JoinOptions = z.object({ tab: z.string().max(64).optional(), auto: z.boolean().optional() }).catch({});
+/** v: รุ่นของไคลเอนต์, tab: รหัสประจำแท็บ, auto: ต่อใหม่เองโดยผู้ใช้ไม่ได้กด */
+const JoinOptions = z.object({ v: z.number().optional(), tab: z.string().max(64).optional(), auto: z.boolean().optional() }).catch({});
 const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: Axis });
 
 export interface Seat {
@@ -41,7 +40,9 @@ export class TownRoom extends Room<{ state: TownState }> {
     const user = await TownRoom.services.accounts.bySession(token);
     if (!token || !user) throw new ServerError(401, "กรุณาเข้าสู่ระบบ");
     const seats = [...(TownRoom.current?.seats.values() ?? [])];
-    const { tab, auto } = JoinOptions.parse(options);
+    const { v, tab, auto } = JoinOptions.parse(options);
+    // ไคลเอนต์ทุกรุ่นโหลดหน้าใหม่เมื่อได้ 401 จึงได้โค้ดและแผนที่ชุดเดียวกับเซิร์ฟเวอร์
+    if (v !== GAME_VERSION) throw new ServerError(401, "เกมอัปเดตแล้ว กรุณาโหลดหน้าใหม่");
     // แท็บเก่าที่เพิ่งตื่นต้องไม่แย่งที่จากแท็บที่ผู้เล่นใช้อยู่
     if (auto && seats.some((s) => s.user.accountId === user.accountId && s.tab !== tab)) {
       throw new ServerError(CLOSE.REPLACED, "บัญชีนี้ถูกเปิดจากที่อื่น");

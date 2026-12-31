@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type ChatEvent, TOWN } from "@mmo/shared";
+import { type ChatEvent, GAME_VERSION, TOWN } from "@mmo/shared";
 import { Keyboard } from "./game/keyboard.ts";
 import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
@@ -19,7 +19,7 @@ const tab = crypto.getRandomValues(new Uint32Array(2)).join("-");
 
 const overlay = new Overlay(ui, () => void connection.start());
 const connection = new Connection(
-  (auto) => sdk.join("town", { tab, auto }) as Promise<GameRoom>,
+  (auto) => sdk.join("town", { v: GAME_VERSION, tab, auto }) as Promise<GameRoom>,
   () => waitForServer(() => overlay.message(WAKING)),
 );
 connection.onStatus((status, detail) => {

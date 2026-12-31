@@ -1,4 +1,4 @@
-import { type Axis, type GameMap, type MoveInput, type Vec, TICK_RATE, stepMove } from "@mmo/shared";
+import { type Axis, type Grid, type MoveInput, type Vec, TICK_RATE, stepMove } from "@mmo/shared";
 
 /** ยืนนิ่งครบ 1 วินาทีแล้วยังไม่ถูกยืนยัน แปลว่าคำสั่งหายระหว่างทาง */
 const LOST_AFTER_TICKS = TICK_RATE;
@@ -11,7 +11,7 @@ export class Predictor {
   private pending: MoveInput[] = [];
   private idleTicks = 0;
 
-  constructor(private readonly map: GameMap, start: Vec, private seq = 0) {
+  constructor(private readonly map: Grid, start: Vec, private seq = 0) {
     this.previous = this.current = this.confirmed = { x: start.x, y: start.y };
   }
 

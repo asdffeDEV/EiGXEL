@@ -1,4 +1,4 @@
-import { CLOSE, type ChatEvent } from "@mmo/shared";
+import { CLOSE, GAME_VERSION, type ChatEvent } from "@mmo/shared";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanChat, parseCommand } from "../src/chat/chat.ts";
 import { type Joined, useGameServer } from "./gameServer.ts";
@@ -76,7 +76,7 @@ it("ban เตะด้วยรหัส BANNED และเข้าไม่�
   boss.say("/ban bbb");
   expect(await code).toBe(CLOSE.BANNED);
   await expect(game.services.accounts.login("bbb", "password1")).rejects.toMatchObject({ code: "banned" });
-  await expect(game.sdk(b.token).join("town")).rejects.toThrow();
+  await expect(game.sdk(b.token).join("town", { v: GAME_VERSION })).rejects.toThrow();
 });
 
 it("resetpw ให้รหัสเฉพาะผู้ดูแล เตะเซสชันเดิม และไม่ลง log", async () => {

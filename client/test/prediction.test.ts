@@ -1,8 +1,8 @@
-import { type GameMap, stepMove } from "@mmo/shared";
+import { type Grid, stepMove } from "@mmo/shared";
 import { expect, it } from "vitest";
 import { Predictor } from "../src/game/prediction.ts";
 
-const MAP: GameMap = { id: "t", name: "t", width: 20, height: 20, solid: Array(400).fill(false), tiles: [], spawn: { x: 80, y: 80 } };
+const MAP: Grid = { width: 20, height: 20, solid: Array(400).fill(false) };
 const start = { x: 80, y: 80 };
 
 it("เดินล่วงหน้าทันทีและออก seq ต่อเนื่อง ยืนนิ่งไม่ส่งอะไร", () => {

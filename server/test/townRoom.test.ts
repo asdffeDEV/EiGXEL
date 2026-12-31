@@ -1,5 +1,5 @@
 import { inspect } from "node:util";
-import { CLOSE, IDLE_MS, TOWN } from "@mmo/shared";
+import { CLOSE, GAME_VERSION, IDLE_MS, TOWN } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
@@ -90,13 +90,22 @@ it("เน็ตหลุดแล้วยังเห็นตัวแบบ�
   });
 });
 
+it("แท็บเวอร์ชันเก่าถูกบอกให้โหลดใหม่ โดยไม่เตะที่นั่งเดิม", async () => {
+  const { token } = await game.signUp("nari");
+  const current = await game.join(token);
+  for (const options of [{}, { v: GAME_VERSION - 1 }]) {
+    await expect(game.sdk(token).join("town", options)).rejects.toMatchObject({ code: 401 });
+  }
+  expect([...game.room().seats.keys()]).toEqual([current.sessionId]);
+});
+
 it("แท็บเก่าที่ถูกแทนตอนออฟไลน์ ต่อใหม่เองแล้วไม่แย่งที่กลับ แต่ผู้ใช้กดเองได้", async () => {
   const { token } = await game.signUp("nari");
   const old = await game.join(token, { tab: "old" });
   old.reconnection.enabled = false;
   cutNetwork(old.sessionId);
   const current = await game.join(token, { tab: "new" });
-  await expect(game.sdk(token).join("town", { tab: "old", auto: true })).rejects.toMatchObject({ code: CLOSE.REPLACED });
+  await expect(game.sdk(token).join("town", { v: GAME_VERSION, tab: "old", auto: true })).rejects.toMatchObject({ code: CLOSE.REPLACED });
   expect([...game.room().seats.keys()]).toEqual([current.sessionId]);
   const replaced = closed(current);
   await game.join(token, { tab: "old" });
@@ -115,7 +124,7 @@ it("โหลดตัวละครไม่สำเร็จ เข้าไ
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   const load = vi.spyOn(game.services.saver, "load").mockRejectedValue(new Error("ฐานข้อมูลหลับ"));
   try {
-    await expect(game.sdk(token).join("town")).rejects.toThrow();
+    await expect(game.sdk(token).join("town", { v: GAME_VERSION })).rejects.toThrow();
     const output = inspect(errors.mock.calls, { depth: 10 });
     expect(output).toContain("ฐานข้อมูลหลับ");
     expect(output).not.toContain(token);
@@ -139,7 +148,7 @@ it("เน็ตหลุดแล้วต่อกลับเป็นตั�
 it("ปิดหน้าเว็บกลางคันขณะเข้าห้อง ไม่ทิ้งตัวค้างและเซิร์ฟเวอร์ไม่ผิดพลาด", async () => {
   const { token } = await game.signUp("nari");
   const reservation = await fetch(`${game.url}/matchmake/join/town`, {
-    method: "POST", headers: { "content-type": "application/json", cookie: `sid=${token}` }, body: "{}",
+    method: "POST", headers: { "content-type": "application/json", cookie: `sid=${token}` }, body: JSON.stringify({ v: GAME_VERSION }),
   }).then((r) => r.json()) as { sessionId: string; processId: string; roomId: string };
   const { processId, roomId, sessionId } = reservation;
   const socket = new WebSocket(`${game.url.replace("http", "ws")}/${processId}/${roomId}?sessionId=${sessionId}`);
@@ -166,7 +175,7 @@ it("เมืองเต็มแล้วคนใหม่เข้าไม�
   const seat = [...seats.values()][0]!;
   for (let i = 0; i < 39; i++) seats.set(`fake${i}`, { ...seat, user: { ...seat.user, accountId: `fake${i}` }, lastActive: Infinity });
   try {
-    await expect(game.sdk((await game.signUp("late")).token).join("town")).rejects.toThrow("เต็ม");
+    await expect(game.sdk((await game.signUp("late")).token).join("town", { v: GAME_VERSION })).rejects.toThrow("เต็ม");
     expect(await game.join(token)).toBeTruthy();
   } finally {
     for (let i = 0; i < 39; i++) seats.delete(`fake${i}`);
