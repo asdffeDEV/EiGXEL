@@ -6,9 +6,10 @@ export class Aim {
   private pointer: Vec | undefined;
   private held = false;
   private active = true;
+  private released: () => void = () => {};
 
   constructor(canvas: EventTarget, page: EventTarget = window) {
-    const release = () => { this.held = false; };
+    const release = () => this.release();
     canvas.addEventListener("pointerdown", (event) => {
       const { button, clientX, clientY } = event as PointerEvent;
       if (button !== 0 || !this.active) return;
@@ -25,14 +26,24 @@ export class Aim {
     page.addEventListener("pointerup", (event) => { if ((event as PointerEvent).button === 0) release(); });
     page.addEventListener("pointercancel", release);
     page.addEventListener("blur", release);
+    page.addEventListener("visibilitychange", release);
   }
+
+  /** เรียกทันทีที่เลิกฟัน แม้หน้าเว็บถูกซ่อนและไม่วาดภาพแล้ว */
+  onRelease(callback: () => void): void { this.released = callback; }
 
   get attacking(): boolean { return this.held; }
 
   get enabled(): boolean { return this.active; }
   set enabled(value: boolean) {
     this.active = value;
+    this.release();
+  }
+
+  private release(): void {
+    if (!this.held) return;
     this.held = false;
+    this.released();
   }
 
   /** มุมจากจุด from ในโลกไปหาเมาส์ ยังไม่เคยขยับเมาส์ได้ทิศลง */

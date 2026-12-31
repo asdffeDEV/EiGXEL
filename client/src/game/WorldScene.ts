@@ -50,6 +50,7 @@ export class WorldScene extends Phaser.Scene {
 
   constructor(private readonly keyboard: Keyboard, private readonly aim: Aim) {
     super("world");
+    aim.onRelease(() => this.stopAttack());
     this.created = new Promise((resolve, reject) => { this.markCreated = resolve; this.failLoading = reject; });
   }
 
@@ -234,6 +235,13 @@ export class WorldScene extends Phaser.Scene {
     if (now < this.nextSwing) return;
     this.nextSwing = now + BASIC_ATTACK.intervalMs;
     this.avatars.get(this.room!.sessionId)?.swing(angle, now);
+  }
+
+  private stopAttack(): void {
+    if (!this.sentAim.attacking) return;
+    const { angle } = this.sentAim;
+    this.room?.send("aim", { angle, attacking: false });
+    this.sentAim = { attacking: false, angle, at: performance.now() };
   }
 
   private aimAngle(): number {

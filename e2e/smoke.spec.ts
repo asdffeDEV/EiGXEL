@@ -207,6 +207,17 @@ test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EX
   await page.keyboard.press("Escape");
   await page.mouse.up();
 
+  // แท็บที่ซ่อนอยู่ไม่มีเฟรมใหม่ คำสั่งหยุดฟันต้องออกไปโดยไม่พึ่งการวาดภาพ
+  await page.mouse.down();
+  await expect.poll(attacking).toBe(true);
+  await page.evaluate(() => {
+    (window as unknown as { __game: { game: { loop: { sleep(): void } } } }).__game.game.loop.sleep();
+    window.dispatchEvent(new Event("blur"));
+  });
+  expect(await attacking()).toBe(false);
+  await page.evaluate(() => (window as unknown as { __game: { game: { loop: { wake(): void } } } }).__game.game.loop.wake());
+  await page.mouse.up();
+
   await page.mouse.down();
   await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
   await page.mouse.up();

@@ -50,3 +50,17 @@ it("เล็งถูกทิศแม้กล้องชนขอบแผ�
   fire(page, "pointermove", { clientX: 80, clientY: 120 + 200, buttons: 0 });
   expect(aim.angleFrom(corner, corner, camera, map)).toBeCloseTo(Math.PI / 2, 5);
 });
+
+it("หยุดฟันแล้วแจ้งทันทีครั้งเดียว ไม่ต้องรอเฟรมถัดไป เพราะแท็บที่ซ่อนอยู่ไม่วาดภาพ", () => {
+  let released = 0;
+  aim.onRelease(() => { released++; });
+  const stops = [
+    () => fire(page, "blur"), () => fire(page, "visibilitychange"), () => fire(page, "pointerup", { buttons: 0 }), () => { aim.enabled = false; },
+  ];
+  stops.forEach((stop, i) => {
+    fire(canvas, "pointerdown");
+    stop();
+    fire(page, "blur");
+    expect(released).toBe(i + 1);
+  });
+});
