@@ -20,13 +20,24 @@ export function isBlocked(map: Grid, x: number, y: number): boolean {
   return false;
 }
 
-/** เดินหนึ่ง tick แยกแกน x/y เพื่อให้ไถลตามกำแพงได้ ใช้ทั้งเซิร์ฟเวอร์และไคลเอนต์ */
+/** ขยับแยกแกน x/y เพื่อให้ไถลตามกำแพงได้ */
+export function slide(blocked: (x: number, y: number) => boolean, pos: Vec, vx: number, vy: number): Vec {
+  const next = { x: pos.x, y: pos.y };
+  if (vx !== 0 && !blocked(next.x + vx, next.y)) next.x += vx;
+  if (vy !== 0 && !blocked(next.x, next.y + vy)) next.y += vy;
+  return next;
+}
+
+/** เดินหนึ่ง tick ใช้ทั้งเซิร์ฟเวอร์และไคลเอนต์ */
 export function stepMove(map: Grid, pos: Vec, dx: number, dy: number): Vec {
   const length = Math.hypot(dx, dy);
   if (length === 0) return { x: pos.x, y: pos.y };
   const step = WALK_SPEED / TICK_RATE / length;
-  const next = { x: pos.x, y: pos.y };
-  if (!isBlocked(map, next.x + dx * step, next.y)) next.x += dx * step;
-  if (!isBlocked(map, next.x, next.y + dy * step)) next.y += dy * step;
-  return next;
+  return slide((x, y) => isBlocked(map, x, y), pos, dx * step, dy * step);
+}
+
+/** ทิศของภาพจากมุมหรือเวกเตอร์ */
+export function facingOf(dx: number, dy: number): "up" | "down" | "left" | "right" {
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
 }
