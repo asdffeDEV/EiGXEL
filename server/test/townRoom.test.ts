@@ -119,6 +119,18 @@ it("แท็บรุ่นเก่าที่เพิ่งตื่นห�
   expect([...game.room().seats.keys()]).toEqual([current.sessionId]);
 });
 
+it("เซิร์ฟเวอร์อื่นยึดสิทธิ์เซฟไปแล้ว ผู้เล่นฝั่งนี้ถูกตัดด้วยรหัส REPLACED", async () => {
+  const { token, accountId } = await game.signUp("nari");
+  const room = await game.join(token);
+  await game.t.db.query("update characters set save_token = save_token + 1, level = 5");
+  const code = closed(room);
+  walk(room, 1);
+  await vi.waitFor(() => expect(me(room).lastSeq).toBe(1));
+  await game.services.saver.flush(accountId);
+  expect(await code).toBe(CLOSE.REPLACED);
+  expect(await game.t.db.query("select level from characters")).toEqual([{ level: 5 }]);
+});
+
 it("แท็บเดิมต่อใหม่เองแทนที่นั่งค้างของตัวเองได้", async () => {
   const { token } = await game.signUp("nari");
   await game.join(token, { tab: "same" });

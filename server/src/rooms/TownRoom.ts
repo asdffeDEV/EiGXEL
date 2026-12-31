@@ -6,6 +6,7 @@ import type { Services } from "../app.ts";
 import type { SessionUser } from "../auth/accounts.ts";
 import { readSessionCookie } from "../auth/routes.ts";
 import { runAdminCommand } from "../chat/adminCommands.ts";
+import type { CharacterData } from "../characters/repo.ts";
 import { cleanChat, parseCommand } from "../chat/chat.ts";
 import { InputQueue } from "./inputQueue.ts";
 import { Player, TownState } from "./schema.ts";
@@ -20,6 +21,7 @@ export interface Seat {
   tab: string | undefined;
   user: SessionUser;
   player: Player;
+  character: CharacterData;
   inputs: InputQueue;
   lastActive: number;
   lastChat: number;
@@ -100,7 +102,7 @@ export class TownRoom extends Room<{ state: TownState }> {
       name: user.username, x: position.x, y: position.y, facing: "down", lastSeq: 0, online: true,
     });
     const { tab } = JoinOptions.parse(options);
-    this.seats.set(client.sessionId, { client, tab, user, player, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
+    this.seats.set(client.sessionId, { client, tab, user, player, character: saved, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
     this.state.players.set(client.sessionId, player);
   }
 
@@ -188,7 +190,7 @@ export class TownRoom extends Room<{ state: TownState }> {
         if (dx !== 0) player.facing = dx > 0 ? "right" : "left";
         else if (dy !== 0) player.facing = dy > 0 ? "down" : "up";
       }
-      TownRoom.services.saver.update({ accountId: seat.user.accountId, zone: TOWN.id, x: player.x, y: player.y });
+      TownRoom.services.saver.update({ ...seat.character, zone: TOWN.id, x: player.x, y: player.y });
     }
   }
 }

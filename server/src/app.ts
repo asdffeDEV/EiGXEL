@@ -2,6 +2,7 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type Server, defineRoom, defineServer, matchMaker } from "@colyseus/core";
 import { WebSocketTransport } from "@colyseus/ws-transport";
+import { CLOSE } from "@mmo/shared";
 import express, { type Application, type NextFunction, type Request, type Response } from "express";
 import type { Accounts } from "./auth/accounts.ts";
 import { authRoutes } from "./auth/routes.ts";
@@ -71,6 +72,7 @@ export function createGameServer(services: Services, options: { gracefullyShutdo
       webDir: fileURLToPath(new URL("../../client/dist", import.meta.url)),
     }),
   });
+  services.saver.onLost((accountId) => TownRoom.current?.kickAccount(accountId, CLOSE.REPLACED));
   server.onBeforeShutdown(async () => {
     services.saver.stop();
     await services.saver.flushAll();

@@ -7,16 +7,30 @@ type Pending = { data: CharacterData; version: number };
 export class CharacterSaver {
   private readonly pending = new Map<string, Pending>();
   private readonly queues = new Map<string, Promise<boolean>>();
+  /** สิทธิ์เซฟที่ถืออยู่ ไม่มี = เซิร์ฟเวอร์อื่นยึดไปแล้ว หรือยังไม่ได้โหลด */
+  private readonly tokens = new Map<string, string>();
+  private lost: (accountId: string) => void = () => {};
   private timer: NodeJS.Timeout | undefined;
 
   constructor(private readonly repo: CharacterRepo) {}
 
   async load(accountId: string): Promise<CharacterData> {
     const pending = this.pending.get(accountId);
-    return pending ? { ...pending.data } : this.repo.load(accountId);
+    if (pending) return { ...pending.data };
+    const { data, token } = await this.repo.claim(accountId);
+    this.tokens.set(accountId, token);
+    return data;
   }
 
+  async zoneOf(accountId: string): Promise<string> {
+    return this.pending.get(accountId)?.data.zone ?? this.repo.peekZone(accountId);
+  }
+
+  /** เรียกเมื่อเซฟไม่ได้เพราะบัญชีไปเล่นบนเซิร์ฟเวอร์อื่นแล้ว เช่นตอน deploy ที่สองตัวซ้อนกัน */
+  onLost(callback: (accountId: string) => void): void { this.lost = callback; }
+
   update(character: CharacterData): void {
+    if (!this.tokens.has(character.accountId)) return;
     const version = (this.pending.get(character.accountId)?.version ?? 0) + 1;
     this.pending.set(character.accountId, { data: { ...character }, version });
   }
@@ -47,9 +61,15 @@ export class CharacterSaver {
 
   private async saveNow(accountId: string): Promise<boolean> {
     const pending = this.pending.get(accountId);
-    if (!pending) return true;
+    const token = this.tokens.get(accountId);
+    if (!pending || !token) return true;
     try {
-      await this.repo.save(pending.data);
+      if (!(await this.repo.save(pending.data, token))) {
+        this.tokens.delete(accountId);
+        this.pending.delete(accountId);
+        this.lost(accountId);
+        return true;
+      }
     } catch (error) {
       console.error(`เซฟตัวละครของบัญชี ${accountId} ไม่สำเร็จ จะลองใหม่:`, error instanceof Error ? error.message : error);
       return false;
