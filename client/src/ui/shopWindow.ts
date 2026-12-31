@@ -1,4 +1,4 @@
-import { type BagEvent, MAX_POTIONS, POTION, type ShopAction, buyPrice, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
+import { BAG_SIZE, type BagEvent, MAX_POTIONS, POTION, type ShopAction, buyPrice, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { statSummary } from "./itemText.ts";
@@ -53,15 +53,16 @@ export class ShopWindow {
     const potions = (count: 1 | 5) => button(`${count} ขวด`, bag.gold >= POTION.price * count && bag.potions + count <= MAX_POTIONS, { do: "buyPotions", count }, `ซื้อยา ${count} ขวด ${POTION.price * count} ทอง`);
     const junk = bag.items.filter((item) => !item.on && item.rarity === "common");
     const total = junk.reduce((sum, item) => sum + sellPrice(item), 0);
+    const full = bag.items.filter((item) => !item.on).length >= BAG_SIZE;
     this.body.replaceChildren(
       el("article", {}, iconImage("potion"), el("div", {}, el("strong", {}, `ยา ขวดละ ${POTION.price} ทอง`), el("small", {}, `ฟื้น HP ${POTION.heal * 100}%  มี ${bag.potions}/${MAX_POTIONS} ขวด`)), potions(1), potions(5)),
       ...shopStock(this.level).map((stock) => {
         const price = buyPrice(stock.level);
         const title = `${itemName(stock)} Lv.${stock.level}`;
         return el("article", {}, iconImage(itemIcon(stock)), el("div", {}, el("strong", {}, title), el("small", {}, statSummary(stock))),
-          button(`${formatNumber(price)} ทอง`, bag.gold >= price, { do: "buy", slot: stock.slot }, `ซื้อ ${title} ${price} ทอง`));
+          button(`${formatNumber(price)} ทอง`, bag.gold >= price && !full, { do: "buy", slot: stock.slot }, `ซื้อ ${title} ${price} ทอง`));
       }),
-      el("p", { className: "hint" }, "กดของในกระเป๋าเพื่อขายทีละชิ้น"),
+      el("p", { className: "hint" }, full ? "กระเป๋าเต็ม ขายของก่อนจึงซื้อเพิ่มได้" : "กดของในกระเป๋าเพื่อขายทีละชิ้น"),
       button(`ขายของธรรมดาทั้งหมด ${junk.length} ชิ้น ได้ ${formatNumber(total)} ทอง`, junk.length > 0, { do: "sellCommon" }),
     );
   }
