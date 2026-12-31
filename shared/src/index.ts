@@ -11,3 +11,4 @@ export * from "./combat/monsters.ts";
 export * from "./combat/leveling.ts";
 export * from "./combat/geometry.ts";
 export * from "./items/items.ts";
+export * from "./items/roll.ts";

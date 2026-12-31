@@ -12,11 +12,13 @@ it("EXP ก้อนใหญ่อัปหลายเลเวลและเ
   expect(addXp({ level: MAX_LEVEL, xp: 0 }, 100)).toEqual({ level: MAX_LEVEL, xp: 0, levelsGained: 0 });
 });
 
-it("ฆ่า 5 ตัวต่อนาทีที่เลเวลเท่ากัน (ไม่เกิน 8): เลเวล 2 ใน 2 นาที เลเวล 10 ใน 120-180 นาที", () => {
-  const minutes = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => Math.ceil(xpToNext(i + 1) / xpForKill(Math.min(i + 1, 8))) / 5);
+it("EXP รวมถึงเลเวล 10 เท่ากับ 44,910 และที่ 13 ตัวต่อนาทีใช้ 1.5-3 ชั่วโมง", () => {
+  const levels = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => i + 1);
+  expect(levels.reduce((sum, level) => sum + xpToNext(level), 0)).toBe(44_910);
+  const minutes = levels.map((level) => Math.ceil(xpToNext(level) / xpForKill(Math.min(level, 8))) / 13);
   expect(minutes[0]).toBeLessThanOrEqual(2);
   const total = minutes.reduce((a, b) => a + b, 0);
-  expect(total).toBeGreaterThan(120);
+  expect(total).toBeGreaterThan(90);
   expect(total).toBeLessThan(180);
   // แต่ละเลเวลนานขึ้นเสมอ ไม่มีเลเวลที่กระโดดจนรู้สึกตัน
   minutes.reduce((a, b) => { expect(b).toBeGreaterThan(a); return b; });

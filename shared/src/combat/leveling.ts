@@ -1,6 +1,6 @@
 export const MAX_LEVEL = 10;
 
-const XP_TO_NEXT = [60, 350, 800, 1400, 2200, 3100, 4200, 5500, 6500];
+const XP_TO_NEXT = [60, 350, 800, 2700, 4200, 5900, 8000, 10500, 12400];
 
 /** EXP ที่ต้องใช้จากเลเวลนี้ไปเลเวลถัดไป เลเวลตันได้ 0 */
 export const xpToNext = (level: number): number => XP_TO_NEXT[level - 1] ?? 0;
