@@ -66,6 +66,10 @@ async function main() {
     scene.online = chat.available = status === "online";
     if (status !== "online") chat.close();
   });
+  if (import.meta.env.DEV) {
+    const crowd = Number(new URLSearchParams(location.search).get("crowd"));
+    if (crowd > 0) void import("./dev/crowd.ts").then(({ startCrowd }) => startCrowd(scene, crowd));
+  }
   if (import.meta.env.VITE_E2E) Object.assign(window, { __game: scene });
   await connection.start();
 }
