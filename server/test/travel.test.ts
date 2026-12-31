@@ -1,8 +1,10 @@
 import { CLOSE, GAME_VERSION, ZONES } from "@mmo/shared";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import { PgCharacterRepo } from "../src/characters/repo.ts";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
 const game = useGameServer();
+afterEach(() => { vi.restoreAllMocks(); });
 const me = (room: Joined) => room.state.players.get(room.sessionId)!;
 const closed = (room: Joined) => new Promise<number>((resolve) => room.onLeave((code) => resolve(code)));
 /** ข้อความที่มาก่อนการปิด เพราะพร็อกซีของ Render ไม่ส่งสัญญาณปิดต่อ */
@@ -108,3 +110,39 @@ it("เซฟในพื้นที่ที่รุ่นนี้ไม่�
   expect(room.name).toBe("town");
   expect(me(room)).toMatchObject(ZONES.town.spawn);
 });
+
+it("ข้ามประตู: ของถึงฐานข้อมูลก่อนบอกให้ย้าย และกด E รัวระหว่างรอไม่มีผล", async () => {
+  const { token } = await atGate("nari");
+  const room = await game.join(token);
+  const save = PgCharacterRepo.prototype.save;
+  const spy = vi.spyOn(PgCharacterRepo.prototype, "save").mockImplementation(async function (this: PgCharacterRepo, ...args) {
+    await new Promise((r) => setTimeout(r, 200));
+    return save.apply(this, args);
+  });
+  const kick = vi.spyOn(game.room(), "kickAccount");
+  const seen = new Promise<string[]>((resolve) => room.onMessage("closing", () => resolve(zoneInDb())));
+  for (let i = 0; i < 5; i++) room.send("use", {});
+  room.send("move", { seq: 1, dx: 0, dy: 1 });
+  expect(await seen).toEqual(["field"]);
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(kick).toHaveBeenCalledTimes(1);
+  spy.mockRestore();
+  expect(me(await game.join(token))).toMatchObject({ x: toField!.to!.x, y: toField!.to!.y });
+});
+
+it("ฐานข้อมูลค้าง: ข้ามประตูได้ภายใน 4 วินาที และเข้าใหม่อยู่ฝั่งทุ่ง", async () => {
+  const { token } = await atGate("nari");
+  const room = await game.join(token);
+  const save = PgCharacterRepo.prototype.save;
+  let release!: () => void;
+  const stuck = new Promise<void>((r) => { release = r; });
+  vi.spyOn(PgCharacterRepo.prototype, "save").mockImplementation(async function (this: PgCharacterRepo, ...args) { await stuck; return save.apply(this, args); });
+  const started = Date.now();
+  const reason = closing(room);
+  room.send("use", {});
+  expect(await reason).toEqual({ code: CLOSE.TRAVEL });
+  expect(Date.now() - started).toBeLessThan(4000);
+  expect((await game.join(token)).name).toBe("field");
+  release();
+  await vi.waitFor(async () => expect(await zoneInDb()).toEqual(["field"]));
+}, 10_000);

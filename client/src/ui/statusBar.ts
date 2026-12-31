@@ -35,10 +35,11 @@ export class StatusBar {
     root.append(el("section", { className: "status", ariaLabel: "สถานะตัวละคร" }, this.level, this.hp.element, this.mana.element), this.xp.element, this.fallen);
   }
 
-  update({ level, hp, maxHp, mana, maxMana, xp, dead }: PlayerView): void {
+  update({ level, hp, maxHp, mana, maxMana, xp, dead, wounded }: PlayerView): void {
     const title = `เลเวล ${level}`;
     if (this.level.textContent !== title) this.level.textContent = title;
-    this.hp.set(hp, maxHp);
+    this.hp.set(hp, maxHp, `HP ${formatNumber(hp)} / ${formatNumber(maxHp)}${wounded ? "  แผลฉกรรจ์" : ""}`);
+    this.hp.element.classList.toggle("wounded", wounded);
     this.mana.set(mana, maxMana);
     const next = xpToNext(level);
     this.xp.set(xp, next, level >= MAX_LEVEL ? "เลเวลสูงสุดแล้ว" : `EXP ${formatNumber(xp)} / ${formatNumber(next)}`);

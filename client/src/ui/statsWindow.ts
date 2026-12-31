@@ -1,3 +1,4 @@
+import type { Stats } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
 import { el } from "./dom.ts";
 import { statRows } from "./statRows.ts";
@@ -8,6 +9,7 @@ export class StatsWindow {
   private readonly list = el("dl");
   private readonly node: HTMLElement;
   private me: PlayerView | undefined;
+  private stats: Stats | undefined;
   private shown = "";
 
   constructor(root: HTMLElement) {
@@ -17,6 +19,8 @@ export class StatsWindow {
     root.append(this.node);
   }
 
+  get isOpen(): boolean { return !this.node.hidden; }
+
   toggle(): void {
     this.node.hidden = !this.node.hidden;
     this.draw();
@@ -24,14 +28,14 @@ export class StatsWindow {
 
   close(): void { this.node.hidden = true; }
 
-  update(me: PlayerView): void {
-    this.me = me;
+  update(me: PlayerView, stats: Stats | undefined): void {
+    [this.me, this.stats] = [me, stats];
     this.draw();
   }
 
   private draw(): void {
-    if (this.node.hidden || !this.me) return;
-    const rows = statRows(this.me);
+    if (this.node.hidden || !this.me || !this.stats) return;
+    const rows = statRows(this.me, this.stats);
     const title = `${this.me.name}  นักดาบ  เลเวล ${this.me.level}`;
     const text = title + rows.join();
     if (text === this.shown) return;

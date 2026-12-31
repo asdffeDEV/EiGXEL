@@ -1,7 +1,9 @@
 import {
   BASIC_ATTACK, DASH, GUARD, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, type SkillInput, type SkillSlot,
-  type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, playerStats, stepInput,
+  type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
+  playerStats, POTION, stepInput, withItems, WOUND,
 } from "@mmo/shared";
+import { Bag } from "../characters/Bag.ts";
 
 export interface FighterInit {
   id: string; accountId: string; x: number; y: number; level: number; xp: number; hp: number | null; mana: number | null;
@@ -26,9 +28,13 @@ export class Fighter {
   lastCombatAt = 0;
   /** กำลังตั้งรับ ลดดาเมจที่ได้รับ */
   guarding = false;
+  /** ติดแผลฉกรรจ์ การฟื้น HP ทุกทางลดลง */
+  wounded = false;
   facing: string = "down";
   /** ท่าที่เริ่มใน tick นี้ */
   casts: { slot: SkillSlot; angle: number }[] = [];
+  /** ของที่ได้ใน tick นี้ รอห้องส่งให้เจ้าของ */
+  loot: LootEvent[] = [];
   /** จุดที่พุ่งผ่านใน tick นี้ */
   trail: Vec[] = [];
   /** มอนสเตอร์ที่การพุ่งครั้งนี้โดนแล้ว */
@@ -37,11 +43,15 @@ export class Fighter {
   private readonly readyAt = [0, 0, 0];
   private wanted: (SkillInput & { until: number }) | undefined;
   private guardUntil = 0;
+  private woundedUntil = 0;
+  private potionReadyAt = 0;
+  /** ยอดดูดเลือดในหนึ่งวินาทีล่าสุด */
+  private drained: { at: number; amount: number }[] = [];
   private dash = { left: 0, angle: 0 };
 
-  constructor({ id, accountId, x, y, level, xp, hp, mana }: FighterInit) {
+  constructor({ id, accountId, x, y, level, xp, hp, mana }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
     [this.id, this.accountId, this.x, this.y, this.level, this.xp] = [id, accountId, x, y, level, xp];
-    this.stats = playerStats(level);
+    this.stats = withItems(playerStats(level), bag.items);
     this.hp = hp !== null && hp > 0 ? Math.min(hp, this.stats.hp) : this.stats.hp;
     this.mana = mana !== null ? Math.min(Math.max(mana, 0), this.stats.mana) : this.stats.mana;
   }
@@ -81,6 +91,7 @@ export class Fighter {
       if (slot === 3) this.guardUntil = now + GUARD.ms;
     }
     this.guarding = now < this.guardUntil;
+    this.wounded = now < this.woundedUntil;
     if (this.attacking) this.facing = facingOf(Math.cos(this.angle), Math.sin(this.angle));
     this.regenerate(now);
   }
@@ -98,7 +109,9 @@ export class Fighter {
   takeSwing(now: number): number | undefined {
     if (!this.attacking || this.dead || !this.online || now < this.nextAttackAt) return undefined;
     const { ms, bonus } = attackIntervalMs(BASIC_ATTACK.intervalMs, this.stats.attackSpeed);
-    this.nextAttackAt = now + ms;
+    // รอบฟันไม่ลงตัวกับ tick จึงทดเศษไปรอบถัดไป ไม่งั้นความเร็วโจมตีที่เพิ่มทีละน้อยไม่มีผล
+    const late = now - this.nextAttackAt;
+    this.nextAttackAt = (late <= 2000 / TICK_RATE ? this.nextAttackAt : now) + ms;
     return BASIC_ATTACK.multiplier * (1 + bonus);
   }
 
@@ -109,7 +122,7 @@ export class Fighter {
     this.hp = Math.max(0, this.hp - amount);
     if (this.hp > 0) return false;
     this.dead = true;
-    this.attacking = this.guarding = false;
+    this.attacking = this.guarding = this.wounded = false;
     return true;
   }
 
@@ -119,14 +132,50 @@ export class Fighter {
     this.level = level;
     this.xp = xp;
     if (levelsGained === 0) return false;
-    this.stats = playerStats(level);
+    this.refreshStats();
     if (!this.dead) this.hp = this.stats.hp;
     this.mana = this.stats.mana;
     return true;
   }
 
+  /** เรียกหลังเปลี่ยนเลเวลหรือของที่ใส่ ไม่ฟื้นอะไรให้ */
+  refreshStats(): void {
+    this.stats = withItems(playerStats(this.level), this.bag.items);
+    this.hp = Math.min(this.hp, this.stats.hp);
+    this.mana = Math.min(this.mana, this.stats.mana);
+  }
+
+  wound(now: number): void {
+    if (this.dead) return;
+    this.woundedUntil = now + WOUND.ms;
+    this.wounded = true;
+  }
+
+  /** ทางเดียวที่ HP ฟื้นระหว่างเล่น แผลฉกรรจ์จึงลดได้ครบทุกทาง */
+  heal(amount: number, now: number): void {
+    if (!this.dead) this.hp = Math.min(this.stats.hp, this.hp + amount * (now < this.woundedUntil ? WOUND.healing : 1));
+  }
+
+  /** dealt คือ HP ที่มอนสเตอร์เสียจริง */
+  drain(dealt: number, area: boolean, now: number): void {
+    if (this.stats.lifesteal <= 0) return;
+    this.drained = this.drained.filter(({ at }) => now - at < 1000);
+    const healedThisSecond = this.drained.reduce((sum, { amount }) => sum + amount, 0);
+    const amount = lifestealHeal(dealt, this.stats, { area, healedThisSecond });
+    this.drained.push({ at: now, amount });
+    this.heal(amount, now);
+  }
+
+  drinkPotion(now: number): boolean {
+    if (this.dead || !this.online || this.hp >= this.stats.hp || now < this.potionReadyAt || !this.bag.takePotion()) return false;
+    this.potionReadyAt = now + POTION.cooldownMs;
+    this.heal(this.stats.hp * POTION.heal, now);
+    return true;
+  }
+
   private regenerate(now: number): void {
     this.mana = Math.min(this.stats.mana, this.mana + MANA_REGEN_PER_SECOND / TICK_RATE);
-    if (now - this.lastCombatAt > REST.afterMs) this.hp = Math.min(this.stats.hp, this.hp + (this.stats.hp * REST.hpPerSecond) / TICK_RATE);
+    const resting = now - this.lastCombatAt > REST.afterMs;
+    this.heal((this.stats.hp * (this.stats.hpRegen + (resting ? REST.hpPerSecond : 0))) / TICK_RATE, now);
   }
 }

@@ -47,3 +47,26 @@ it("ฐานข้อมูลจากช่วงที่ 1 อัปเก�
     await db.close();
   }
 });
+
+it("ฐานข้อมูลจากช่วงที่ 2 อัปเกรดแล้วเลเวลเดิมอยู่ ทอง 0 ยา 3 กระเป๋าว่าง และโค้ดรุ่นก่อนเซฟได้โดยไม่แตะของ", async () => {
+  const db = await openMemoryDb();
+  try {
+    await db.query("create table schema_migrations (id integer primary key)");
+    for (const { id, sql } of MIGRATIONS.slice(0, 2)) {
+      for (const statement of sql) await db.query(statement);
+      await db.query("insert into schema_migrations values ($1)", [id]);
+    }
+    await db.query(insert, ["nari"]);
+    await db.query("insert into characters (account_id, x, y, level, xp) values (1, 40, 50, 7, 90)");
+    await migrate(db);
+    const row = () => db.query("select level, xp, gold, potions, items from characters");
+    expect(await row()).toEqual([{ level: 7, xp: 90, gold: 0, potions: 3, items: [] }]);
+    await db.query(`update characters set gold = 55, items = '[{"id":"a"}]'`);
+    await db.query(
+      `update characters set zone = $3, x = $4, y = $5, level = $6, xp = $7, hp = $8, mana = $9, updated_at = now()
+       where account_id = $1 and save_token = $2::bigint returning id`, ["1", "0", "town", 1, 2, 8, 0, null, null]);
+    expect(await row()).toEqual([{ level: 8, xp: 0, gold: 55, potions: 3, items: [{ id: "a" }] }]);
+  } finally {
+    await db.close();
+  }
+});

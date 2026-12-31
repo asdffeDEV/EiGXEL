@@ -9,6 +9,7 @@ import { migrate } from "./db/migrate.ts";
 const config = loadConfig(process.env);
 const db = await openDb(config);
 await migrate(db);
+if (config.startGold !== undefined) await db.query(`alter table characters alter column gold set default ${config.startGold}`);
 
 const saver = new CharacterSaver(new PgCharacterRepo(db));
 const server = createGameServer({ db, saver, config, accounts: new Accounts(db, config.adminUsername) });

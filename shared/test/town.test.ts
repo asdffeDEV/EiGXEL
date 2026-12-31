@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TILE, TOWN, buildMap, isBlocked } from "../src/index.ts";
+import { GATE_RANGE, TILE, TOWN, ZONES, buildMap, distance, isBlocked } from "../src/index.ts";
 
 const at = (x: number, y: number) => TOWN.tiles[y * TOWN.width + x];
 const count = (type: string) => TOWN.objects.filter((o) => o.type === type).length;
@@ -65,6 +65,13 @@ describe("TOWN", () => {
     for (const gate of TOWN.gates) {
       expect(seen.some((i) => Math.hypot((i % TOWN.width + 0.5) * TILE - gate.x, (Math.floor(i / TOWN.width) + 0.5) * TILE - gate.y) <= 2 * TILE)).toBe(true);
     }
+  });
+
+  it("จุดพ่อค้าเดินถึงได้จากจุดเกิด ไม่ทับระยะประตู และทุ่งไม่มีร้าน", () => {
+    const shop = TOWN.shop!;
+    expect(reachable().has(Math.floor(shop.y / TILE) * TOWN.width + Math.floor(shop.x / TILE))).toBe(true);
+    for (const gate of TOWN.gates) expect(distance(gate, shop)).toBeGreaterThan(GATE_RANGE * 2);
+    expect(ZONES.field.shop).toBeUndefined();
   });
 
   it("ลานหินมีที่ว่าง 6x4 ช่องให้ร้านและแท่นตื่นพลัง", () => {

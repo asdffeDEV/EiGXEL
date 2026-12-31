@@ -65,3 +65,13 @@ it("กำลังฟันอยู่ ฟันกว้างไปทาง
   expect(skillAngle(2, { dx: -1, dy: 0 }, swing, "right")).toBeCloseTo(LEFT, 5);
   expect(skillAngle(2, still, swing, "right")).toBe(swing);
 });
+
+it("เร่งสกิล 100% คูลดาวน์ที่เห็นและการพุ่งล่วงหน้าเหลือครึ่งเดียว", () => {
+  const skills = new Skills();
+  skills.haste = 1;
+  skills.confirmed(1, 0);
+  skills.confirmed(2, 0);
+  expect(skills.remaining(1, 0)).toBe(SKILLS[0].cooldownMs / 2);
+  skills.pressDash(1, DASH_SKILL.cooldownMs / 2);
+  expect(skills.nextDash(me, DASH_SKILL.cooldownMs / 2)).toBe(1);
+});

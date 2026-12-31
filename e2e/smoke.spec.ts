@@ -144,19 +144,20 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
 });
 
 /** เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู */
-async function walk(page: Page, key: "KeyW" | "KeyA", limit: number) {
+async function walk(page: Page, key: "KeyW" | "KeyA" | "KeyS" | "KeyD", limit: number) {
   await page.evaluate(([key, limit]) => new Promise<void>((resolve, reject) => {
     const game = (window as unknown as { __game: { serverPosition(): Position | undefined } }).__game;
     const press = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: key }));
     const started = performance.now();
     press("keydown");
     const timer = setInterval(() => {
-      const at = game.serverPosition()?.[key === "KeyA" ? "x" : "y"] ?? Infinity;
+      const here = game.serverPosition()?.[key === "KeyW" || key === "KeyS" ? "y" : "x"];
       const late = performance.now() - started > 20_000;
-      if (at >= limit && !late) return;
+      const arrived = here !== undefined && (key === "KeyD" || key === "KeyS" ? here >= limit : here < limit);
+      if (!arrived && !late) return;
       clearInterval(timer);
       press("keyup");
-      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${at}`)); else resolve();
+      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${here}`)); else resolve();
     }, 20);
   }), [key, limit] as const);
 }
@@ -185,17 +186,21 @@ test("หลังพร็อกซีแบบ Render ที่ไม่ส่
   test.setTimeout(120_000);
   const proxy = await startRenderProxy(Number(new URL(baseURL!).port));
   try {
-    const page = await enter(browser, "render", proxy.url);
+    const page = await enter(browser, `render${test.info().repeatEachIndex}`, proxy.url);
     let loads = 0;
     page.on("load", () => loads++);
     await goToField(page);
     await expect.poll(() => position(page)).toBeTruthy();
-    // ลงใต้จนติดต้นไม้แล้วเลี้ยวขวาไปหาฝูงหมาป่า เลเวล 1 ยืนเฉยๆ ตายที่นั่น
-    await page.keyboard.down("KeyS");
-    await expect.poll(async () => (await position(page))!.y, { timeout: 20_000 }).toBeGreaterThan(500);
-    await page.keyboard.down("KeyD");
-    await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก", { timeout: 45_000 });
-    for (const key of ["KeyS", "KeyD"]) await page.keyboard.up(key);
+    // ตามถนนที่ไม่มีต้นไม้ขวางไปค่ายก็อบลิน แล้วเข้าหาตัวใกล้สุด เลเวล 1 ยืนเฉยๆ ตายที่นั่น
+    await walk(page, "KeyS", 480);
+    await walk(page, "KeyD", 952); // เผื่อเดินเลยก่อนชนคบไฟที่ x 976
+    await walk(page, "KeyS", 792);
+    const zone = page.locator(".hud strong");
+    const stuck = { x: 0, y: 0, turns: 0 };
+    await expect(async () => {
+      if ((await zone.textContent()) === "ทุ่งรอบเมือง") await approach(page, stuck, "goblin").catch(() => {}); // ตายระหว่างก้าว โลกกำลังเปลี่ยน
+      expect(await zone.textContent()).toBe("เมืองปราสาทหมอก");
+    }).toPass({ timeout: 45_000, intervals: [20] });
     await expect(page.locator(".overlay")).toBeHidden();
     await expect.poll(() => position(page)).toBeTruthy();
     expect(loads).toBe(0);
@@ -211,9 +216,9 @@ const fight = (page: Page) => page.evaluate(() => {
   return { me: { x, y, xp, level, hp }, monsters: [...room.state.monsters.values()].map((m: any) => ({ x: m.x, y: m.y, kind: m.kind, hp: m.hp })) } as Fight;
 });
 /** เดินเข้าหาสไลม์ที่ใกล้ที่สุดแล้วชี้เมาส์ไปที่มัน คืน true เมื่ออยู่ในระยะฟัน */
-async function approachSlime(page: Page, stuck: { x: number; y: number; turns: number }): Promise<boolean> {
+async function approach(page: Page, stuck: { x: number; y: number; turns: number }, kind = "slime"): Promise<boolean> {
   const { me, monsters } = await fight(page);
-  const near = monsters.filter((m) => m.kind === "slime").sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]!;
+  const near = monsters.filter((m) => m.kind === kind).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]!;
   const [dx, dy] = [near.x - me.x, near.y - me.y];
   const away = Math.hypot(dx, dy);
   const { width, height } = page.viewportSize()!;
@@ -239,7 +244,7 @@ test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EX
 
   const attacking = () => page.evaluate(() => (window as unknown as { __game: { sentAim: { attacking: boolean } } }).__game.sentAim.attacking);
   const stuck = { x: 0, y: 0, turns: 0 };
-  await expect.poll(() => approachSlime(page, stuck), { intervals: [0], timeout: 40_000 }).toBe(true);
+  await expect.poll(() => approach(page, stuck), { intervals: [0], timeout: 40_000 }).toBe(true);
   await page.mouse.down();
   await expect.poll(attacking).toBe(true);
   await page.keyboard.press("Enter");
@@ -259,7 +264,7 @@ test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EX
   await page.mouse.up();
 
   await page.mouse.down();
-  await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => { await approach(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
   await page.mouse.up();
   const text = await xpBar.textContent();
   expect(text).not.toBe("EXP 0 / 60");
@@ -287,11 +292,11 @@ test("เปิดออโต้แล้วฆ่าสไลม์ได้�
   await expect(auto).toHaveAttribute("aria-pressed", "true");
   expect(await attacking()).toBe(false);
   const stuck = { x: 0, y: 0, turns: 0 };
-  await expect.poll(async () => { await approachSlime(page, stuck); return attacking(); }, { intervals: [0], timeout: 40_000 }).toBe(true);
+  await expect.poll(async () => { await approach(page, stuck); return attacking(); }, { intervals: [0], timeout: 40_000 }).toBe(true);
   await page.keyboard.press("Enter");
   await expect.poll(attacking).toBe(false);
   await page.keyboard.press("Escape");
-  await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
+  await expect.poll(async () => { await approach(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
 
   await page.reload();
   await expect(auto).toHaveAttribute("aria-pressed", "true");
@@ -314,4 +319,103 @@ test("สกิลไปทางหน้าตัวละคร ไม่ใ�
   const angles = await page.evaluate(() => (window as unknown as { __skills: number[] }).__skills);
   expect(angles).toHaveLength(1);
   expect(Math.abs(angles[0]!)).toBeCloseTo(Math.PI, 5);
+});
+
+async function openShop(page: Page) {
+  await walk(page, "KeyD", 488);
+  await page.keyboard.press("KeyE");
+  await expect(page.getByRole("region", { name: "ร้านพ่อค้า" })).toBeVisible();
+}
+
+test("ซื้อดาบจากพ่อค้า ใส่แล้วพลังโจมตีเพิ่ม ขายได้ และรีเฟรชแล้วของยังอยู่", async ({ browser }) => {
+  const page = await enter(browser, "buyer");
+  const [shop, bag, stats] = ["ร้านพ่อค้า", "กระเป๋า", "ค่าพลัง"].map((name) => page.getByRole("region", { name, exact: true }));
+  await openShop(page);
+  await shop!.getByRole("button", { name: /มีดสั้น/ }).click();
+  await expect(bag!).toContainText("100 ทอง");
+  await shop!.getByRole("button", { name: /เกราะหนัง/ }).click();
+  await expect(bag!).toContainText("0 ทอง");
+  await bag!.getByRole("button", { name: /มีดสั้น/ }).click();
+  await bag!.getByRole("button", { name: "ใส่", exact: true }).click();
+  await bag!.getByRole("button", { name: /เกราะหนัง/ }).click();
+  await bag!.getByRole("button", { name: /^ขาย 8 ทอง/ }).click();
+  await expect(bag!).toContainText("8 ทอง");
+  // เดินออกจากร้านแล้วร้านปิดเอง
+  await walk(page, "KeyA", 420);
+  await expect(shop!).toBeHidden();
+  await page.reload();
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.keyboard.press("KeyC");
+  await expect(stats!).toContainText("พลังโจมตี16");
+  await page.keyboard.press("KeyI");
+  await expect(bag!).toContainText("8 ทอง");
+  await expect(bag!.getByRole("button", { name: /มีดสั้น.*ใส่อยู่/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bag!).toBeHidden();
+});
+
+test("ดื่มยาแล้ว HP เพิ่มและจำนวนยาลด กระเป๋าเปิดปิดด้วย I", async ({ browser }) => {
+  const page = await enter(browser, "drinker");
+  const bag = page.getByRole("region", { name: "กระเป๋า", exact: true });
+  const potion = page.getByRole("button", { name: /^Q.*ยา/ });
+  await expect(potion).toContainText("3 ขวด");
+  await page.keyboard.press("KeyQ");
+  await openShop(page);
+  await page.getByRole("region", { name: "ร้านพ่อค้า" }).getByRole("button", { name: /เกราะหนัง/ }).click();
+  // ใส่เกราะแล้ว HP สูงสุดเพิ่ม เลือดจึงไม่เต็มชั่วครู่
+  await expect(async () => {
+    await bag.getByRole("button", { name: /เกราะหนัง/ }).click();
+    const wear = bag.getByRole("button", { name: "ใส่", exact: true });
+    if (!(await wear.isVisible())) await bag.getByRole("button", { name: "ถอด", exact: true }).click();
+    await wear.click();
+    await page.keyboard.press("KeyQ");
+    await expect(potion).toContainText("2 ขวด", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole("meter", { name: "HP" })).toContainText("HP 136 / 136");
+  await page.keyboard.press("KeyI");
+  await expect(bag).toBeHidden();
+  await page.keyboard.press("KeyI");
+  await expect(bag).toBeVisible();
+});
+
+test("กระเป๋าไม่ขายของตำนานจากดับเบิลคลิก ไม่กลืนคลิกตอนทองเข้า และบอกเมื่อเต็ม", async ({ browser }) => {
+  const page = await enter(browser, "careful");
+  await openShop(page);
+  const [shop, bag] = ["ร้านพ่อค้า", "กระเป๋า"].map((name) => page.getByRole("region", { name, exact: true }));
+  await page.evaluate(() => {
+    const { room } = (window as unknown as { __game: { room: { send(type: string, body: unknown): void } } }).__game;
+    const sent: unknown[] = Object.assign(window, { __sent: [] }).__sent;
+    const send = room.send.bind(room);
+    room.send = (type, body) => { if (type === "item" || type === "shop") sent.push(body); else send(type, body); };
+  });
+  const sent = () => page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent);
+  // ส่งกระเป๋าเข้าตัวรับจริงของหน้าเว็บ แทนการรอของตำนานดรอป
+  const receive = (gold: number, loose: number) => page.evaluate(([gold, loose]) => {
+    const { room, stats } = (window as unknown as { __game: { room: { onMessageHandlers: { events: Record<string, ((body: unknown) => void)[]> } }; stats: unknown } }).__game;
+    const item = (id: string, on: boolean) => ({ id, slot: "weapon", level: 7, rarity: "legendary", stats: { atk: 15 }, on });
+    const items = [item("worn", true), ...Array.from({ length: loose! }, (_, i) => item(`i${i}`, false))];
+    for (const handler of room.onMessageHandlers.events.bag!) handler({ gold, potions: 3, items, stats });
+  }, [gold, loose]);
+
+  await receive(900, 1);
+  await bag!.locator(".cells button").first().click();
+  await bag!.getByRole("button", { name: /^ขาย/ }).dblclick();
+  expect(await sent()).toEqual([]);
+  await page.waitForTimeout(600);
+  await bag!.getByRole("button", { name: /^กดอีกครั้งเพื่อขาย/ }).click();
+  expect(await sent()).toEqual([{ do: "sell", id: "i0" }]);
+
+  const wear = (await bag!.getByRole("button", { name: "ใส่", exact: true }).boundingBox())!;
+  await page.mouse.move(wear.x + 10, wear.y + 10);
+  await page.mouse.down();
+  await receive(907, 1);
+  await page.mouse.up();
+  await expect(bag!).toContainText("907 ทอง");
+  expect(await sent()).toHaveLength(2);
+
+  await receive(907, 24);
+  await expect(shop!.getByRole("button", { name: /^ซื้อ มีดสั้น/ })).toBeDisabled();
+  await expect(shop!).toContainText("กระเป๋าเต็ม");
+  await bag!.locator(".worn button").click();
+  await expect(bag!.getByRole("button", { name: "กระเป๋าเต็ม ถอดไม่ได้" })).toBeDisabled();
 });

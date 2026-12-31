@@ -1,4 +1,6 @@
 import type { Hit } from "./combat/damage.ts";
+import type { Stats } from "./combat/stats.ts";
+import type { Item, ItemSlot } from "./items/items.ts";
 
 export type Axis = -1 | 0 | 1;
 /** client → server "move": หนึ่งก้าวต่อหนึ่ง tick dash คือมุมพุ่ง ส่งติดกัน DASH.ticks ก้าว */
@@ -23,3 +25,12 @@ export type FxEvent =
   | { t: "hit"; from: string; to: string; kind: Hit["kind"]; amount: number }
   | { t: "die"; id: string }
   | { t: "level"; id: string; level: number };
+
+/** server → client "bag" ส่งเฉพาะเจ้าของ หลังไคลเอนต์ส่ง "sync" แล้วส่งอีกเมื่อมีอะไรเปลี่ยน stats รวมของที่ใส่แล้ว */
+export type BagEvent = { gold: number; potions: number; items: readonly Item[]; stats: Stats };
+/** server → client "loot" ส่งเฉพาะเจ้าของ gold ติดลบคือทองที่เสียตอนตาย sold คือชิ้นที่ขายให้เองเพราะกระเป๋าเต็ม */
+export type LootEvent = { gold: number; item?: Item; sold?: Item };
+/** client → server "item" */
+export type BagAction = { do: "equip" | "unequip"; id: string } | { do: "drink" };
+/** client → server "shop" ใช้ได้เฉพาะตอนยืนใกล้พ่อค้า */
+export type ShopAction = { do: "sell"; id: string } | { do: "sellCommon" } | { do: "buy"; slot: ItemSlot } | { do: "buyPotions"; count: 1 | 5 };

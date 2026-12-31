@@ -1,7 +1,7 @@
 import { TILE } from "../constants.ts";
 import { type MapObject, type ObjectType, buildMap, torchLights } from "./types.ts";
 
-/** ลานหินทิศตะวันออกของน้ำพุเว้นไว้ให้ร้านค้าและแท่นตื่นพลังในช่วงหลัง */
+/** ลานหินทิศตะวันออกของน้ำพุเว้นไว้ให้พ่อค้าและแท่นตื่นพลังในช่วงหลัง */
 const rows = [
   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
@@ -74,5 +74,6 @@ export const TOWN = buildMap({
     { x: 8 * TILE, y: 11.5 * TILE, text: "กด E ออกไปทุ่งรอบเมือง", to: { zone: "field", x: 48 * TILE, y: 11 * TILE } },
     { x: 41.5 * TILE, y: 16.5 * TILE, text: "หอคอยยังถูกผนึก" },
   ],
+  shop: { x: 31 * TILE, y: 21.5 * TILE, text: "กด E ซื้อขายกับพ่อค้า" },
   spawn: { x: 24 * TILE, y: 23.5 * TILE },
 });

@@ -4,7 +4,7 @@ import {
 } from "../src/index.ts";
 
 const stats = (over: Partial<Stats> = {}): Stats => ({
-  hp: 1000, mana: 0, atk: 100, def: 0, critChance: 0, critDamage: 1.5, dodge: 0, lifesteal: 0, penetration: 0, attackSpeed: 0, haste: 0, ...over,
+  hp: 1000, mana: 0, atk: 100, def: 0, critChance: 0, critDamage: 1.5, dodge: 0, lifesteal: 0, penetration: 0, attackSpeed: 0, haste: 0, hpRegen: 0, ...over,
 });
 const always = (value: number) => () => value;
 const damage = (a: Partial<Stats>, d: Partial<Stats> = {}, o: { multiplier?: number; reduction?: number } = {}) =>

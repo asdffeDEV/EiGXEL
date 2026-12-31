@@ -3,6 +3,8 @@ export interface Config {
   production: boolean;
   databaseUrl?: string;
   adminUsername?: string;
+  /** ทองของตัวละครใหม่ในเทสต์เบราว์เซอร์ เกมจริงไม่ใช้ */
+  startGold?: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -16,6 +18,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: Number(env.PORT) || 2567,
     production,
     databaseUrl,
+    startGold: !production && /^\d{1,6}$/.test(env.E2E_START_GOLD ?? "") ? Number(env.E2E_START_GOLD) : undefined,
     adminUsername: env.ADMIN_USERNAME?.trim() || undefined,
   };
 }

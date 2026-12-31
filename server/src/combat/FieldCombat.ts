@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import {
-  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, inArc, isBlocked, rollHit, slide, xpForKill,
+  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { Monster } from "./Monster.ts";
@@ -67,35 +68,37 @@ export class FieldCombat {
     const multiplier = fighter.takeSwing(now);
     if (multiplier === undefined) return;
     this.events.push({ t: "swing", id: fighter.id, angle: fighter.angle });
-    this.sweep(fighter, fighter.angle, { ...BASIC_ATTACK, multiplier }, now);
+    this.sweep(fighter, fighter.angle, { ...BASIC_ATTACK, multiplier }, false, now);
   }
 
   private skills(fighter: Fighter, now: number): void {
     for (const { slot, angle } of fighter.casts.splice(0)) {
       this.events.push({ t: "swing", id: fighter.id, angle, skill: slot });
-      if (slot === 1) this.sweep(fighter, angle, CLEAVE, now);
+      if (slot === 1) this.sweep(fighter, angle, CLEAVE, true, now);
     }
     for (const at of fighter.trail.splice(0)) {
       for (const monster of this.monsters.values()) {
         if (fighter.dashHit.has(monster.id) || distance(at, monster) > DASH.reach + monster.def.radius) continue;
         fighter.dashHit.add(monster.id);
-        this.hit(fighter, monster, DASH.multiplier, now);
+        this.hit(fighter, monster, DASH.multiplier, true, now);
       }
     }
   }
 
-  private sweep(fighter: Fighter, angle: number, { arc, range, multiplier }: { arc: number; range: number; multiplier: number }, now: number): void {
+  private sweep(fighter: Fighter, angle: number, { arc, range, multiplier }: { arc: number; range: number; multiplier: number }, area: boolean, now: number): void {
     for (const monster of this.monsters.values()) {
-      if (inArc(fighter, angle, arc, range, monster, monster.def.radius)) this.hit(fighter, monster, multiplier, now);
+      if (inArc(fighter, angle, arc, range, monster, monster.def.radius)) this.hit(fighter, monster, multiplier, area, now);
     }
   }
 
-  private hit(fighter: Fighter, monster: Monster, multiplier: number, now: number): void {
+  private hit(fighter: Fighter, monster: Monster, multiplier: number, area: boolean, now: number): void {
     // hp 0 แต่ยังอยู่ในรายการ = เพิ่งตายใน tick นี้ ยังนับส่วนแบ่งให้
     if (!monster.hittable && monster.hp > 0) return;
     const { kind, amount } = rollHit(fighter.stats, monster.stats, { multiplier, random: this.random });
     fighter.lastCombatAt = now;
-    monster.hp = Math.max(0, monster.hp - amount);
+    const dealt = Math.min(monster.hp, amount);
+    monster.hp -= dealt;
+    fighter.drain(dealt, area, now);
     monster.damageBy.set(fighter.accountId, (monster.damageBy.get(fighter.accountId) ?? 0) + amount);
     monster.provoke(fighter);
     this.events.push({ t: "hit", from: fighter.id, to: monster.id, kind, amount });
@@ -107,6 +110,10 @@ export class FieldCombat {
     this.events.push({ t: "die", id: monster.id });
     for (const fighter of fighters) {
       if ((monster.damageBy.get(fighter.accountId) ?? 0) < monster.stats.hp * REWARD_SHARE) continue;
+      const gold = goldForKill(monster.level);
+      const item = rollDrop(monster.level, this.random, randomUUID);
+      fighter.bag.earn(gold);
+      fighter.loot.push({ gold, item, sold: item && fighter.bag.add(item).sold });
       if (fighter.gainXp(xpForKill(monster.level))) this.events.push({ t: "level", id: fighter.id, level: fighter.level });
     }
   }
@@ -116,6 +123,7 @@ export class FieldCombat {
     if (target.dead) return;
     const { kind, amount } = rollHit(monster.stats, target.stats, { multiplier: 1, reduction: target.guarding ? GUARD.reduction : 0, random: this.random });
     this.events.push({ t: "hit", from: monster.id, to: target.id, kind, amount });
+    if (kind !== "dodge" && monster.def.wounds) target.wound(now);
     if (target.hurt(amount, now)) this.events.push({ t: "die", id: target.id });
   }
 

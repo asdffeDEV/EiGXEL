@@ -1,5 +1,6 @@
-import { type FxEvent, type GameMap, LEASH, MONSTERS, TILE, ZONES, buildMap, distance, isBlocked, playerStats, xpForKill } from "@mmo/shared";
+import { type FxEvent, type GameMap, type Item, LEASH, MONSTERS, TILE, ZONES, buildMap, distance, isBlocked, playerStats, WOUND, xpForKill } from "@mmo/shared";
 import { describe, expect, it } from "vitest";
+import { Bag } from "../src/characters/Bag.ts";
 import { FieldCombat } from "../src/combat/FieldCombat.ts";
 import { Fighter } from "../src/combat/Fighter.ts";
 
@@ -20,8 +21,8 @@ function setup(map: GameMap, random = () => 0.5) {
     combat, fighters, events,
     get now() { return now; },
     get monster() { return [...combat.monsters.values()][0]!; },
-    add(id: string, x: number, y: number, level = 5) {
-      const fighter = new Fighter({ id, accountId: `acc-${id}`, x, y, level, xp: 0, hp: null, mana: null });
+    add(id: string, x: number, y: number, level = 5, bag?: Bag) {
+      const fighter = new Fighter({ id, accountId: `acc-${id}`, x, y, level, xp: 0, hp: null, mana: null }, bag);
       fighters.push(fighter);
       return fighter;
     },
@@ -234,16 +235,161 @@ describe("ผู้เล่น", () => {
     expect(hitsOn(game.run(5000), "a")).toEqual([]);
   });
 
-  it("HP ฟื้นหลังไม่สู้ 5 วินาที และมานาฟื้นตลอด ไม่เกินค่าสูงสุด", () => {
+  it("สู้อยู่ HP ฟื้น 0.5% ต่อวินาที พัก 5 วินาทีแล้วเป็น 4.5% มานาฟื้นตลอด และไม่เกินค่าสูงสุด", () => {
     const game = setup(arena([]));
     const me = game.add("a", 100, 100, 5);
     Object.assign(me, { hp: 100, mana: 0, lastCombatAt: game.now });
-    game.run(4900);
-    expect(me.hp).toBe(100);
-    expect(me.mana).toBeCloseTo(19.6, 1);
-    game.run(1100);
-    expect(me.hp).toBeGreaterThan(105);
+    game.run(5000);
+    expect(me.hp).toBeCloseTo(105, 5);
+    expect(me.mana).toBeCloseTo(20, 1);
+    game.run(1000);
+    expect(me.hp).toBeCloseTo(114, 5);
     game.run(60_000);
     expect(me).toMatchObject({ hp: me.stats.hp, mana: me.stats.mana });
+  });
+});
+
+describe("ของและการฟื้นฟู", () => {
+  const worn = (slot: Item["slot"], stats: Item["stats"]): Item => ({ id: slot, slot, level: 5, rarity: "good", stats, on: true });
+  const bagWith = (...items: Item[]) => new Bag({ gold: 0, potions: 3, items }, () => "x");
+  const fight = (fighter: Fighter, now: number) => { fighter.lastCombatAt = now; };
+
+  it("ของที่ใส่เพิ่มค่าพลัง และยังอยู่หลังอัปเลเวล", () => {
+    const game = setup(arena([]));
+    const me = game.add("a", 100, 100, 1, bagWith(worn("weapon", { atk: 8 }), worn("armor", { hp: 40, def: 6 })));
+    expect(me.stats).toMatchObject({ atk: playerStats(1).atk + 8, hp: playerStats(1).hp + 40 });
+    expect(me.hp).toBe(me.stats.hp);
+    expect(me.gainXp(60)).toBe(true);
+    expect(me.stats).toMatchObject({ atk: playerStats(2).atk + 8, hp: playerStats(2).hp + 40 });
+    expect(me.hp).toBe(playerStats(2).hp + 40);
+  });
+
+  it("ถอดใส่เกราะซ้ำ 10 ครั้ง HP ไม่เพิ่ม และไม่เกินค่าสูงสุดใหม่", () => {
+    const game = setup(arena([]));
+    const me = game.add("a", 100, 100, 1, bagWith(worn("armor", { hp: 40 })));
+    me.bag.unequip("armor");
+    me.refreshStats();
+    expect(me.hp).toBe(playerStats(1).hp);
+    me.hp = 50;
+    for (let i = 0; i < 10; i++) {
+      me.bag.equip("armor"); me.refreshStats();
+      me.bag.unequip("armor"); me.refreshStats();
+    }
+    expect(me.hp).toBe(50);
+  });
+
+  it("ยาฟื้น 40% ติดคูลดาวน์ 8 วินาที HP เต็มหรือตายไม่เสียขวด", () => {
+    const game = setup(arena([]));
+    const me = game.add("a", 100, 100, 5, bagWith());
+    expect(me.drinkPotion(game.now)).toBe(false);
+    me.hp = 10;
+    expect(me.drinkPotion(game.now)).toBe(true);
+    expect(me.hp).toBe(90);
+    expect([me.drinkPotion(game.now + 7999), me.drinkPotion(game.now + 8000)]).toEqual([false, true]);
+    me.dead = true;
+    me.hp = 0;
+    expect(me.drinkPotion(game.now + 99_000)).toBe(false);
+    expect([me.bag.potions, me.hp]).toEqual([1, 0]);
+  });
+
+  it("ดูดเลือดฟื้นตามดาเมจที่ทำได้จริง ไม่นับส่วนเกิน", () => {
+    const game = setup(arena(spawn("goblin", 8)));
+    const me = game.add("a", game.monster.x + 15, game.monster.y, 5, bagWith(worn("weapon", { lifesteal: 1, hpRegen: -0.005 })));
+    me.hp = 50;
+    me.attacking = true;
+    fight(me, game.now);
+    game.monster.hp = 7;
+    game.run(TICK, () => facingTo(me, game.monster));
+    expect(me.hp).toBe(57);
+  });
+
+  it("ดูดเลือดไม่เกิน 25% ของ HP สูงสุดต่อวินาที และฟันกว้างดูดครึ่งเดียว", () => {
+    const hit = (lifesteal: number, cleave: boolean) => {
+      const game = setup(arena(spawn("goblin", 8)));
+      const me = game.add("a", game.monster.x + 15, game.monster.y, 5, bagWith(worn("weapon", { lifesteal, hpRegen: -0.005 })));
+      const before = (me.hp = 50);
+      fight(me, game.now);
+      facingTo(me, game.monster);
+      if (cleave) me.castSkill(1, me.angle, game.now); else me.attacking = true;
+      const events = game.run(TICK);
+      const dealt = events.flatMap((e) => (e.t === "hit" && e.to === game.monster.id ? [e.amount] : [])).reduce((a, b) => a + b, 0);
+      return { healed: me.hp - before, dealt, cap: me.stats.hp / 4 };
+    };
+    const [normal, wide, huge] = [hit(1, false), hit(1, true), hit(50, false)];
+    expect(normal.healed).toBeCloseTo(normal.dealt, 5);
+    expect(wide.healed).toBeCloseTo(wide.dealt / 2, 5);
+    expect(huge.healed).toBeCloseTo(huge.cap, 5);
+  });
+
+  it("แผลฉกรรจ์ลดฟื้นฟู พัก ดูดเลือด และยาลง 40% ครบ 3 วินาทีแล้วเต็ม โดนซ้ำต่อเวลาแต่ไม่ซ้อน", () => {
+    const game = setup(arena([]));
+    const me = game.add("a", 100, 100, 5, bagWith());
+    const gain = (ms: number, each = () => {}) => { me.hp = 50; game.run(ms, each); return me.hp - 50; };
+    expect(gain(1000, () => fight(me, game.now))).toBeCloseTo(1, 5);
+    me.wound(game.now);
+    me.wound(game.now);
+    expect(gain(1000, () => fight(me, game.now))).toBeCloseTo(0.6, 5);
+    expect(me.wounded).toBe(true);
+    me.lastCombatAt = 0;
+    expect(gain(1000)).toBeCloseTo(9 * 0.6, 5);
+    me.wound(game.now);
+    me.hp = 50;
+    me.drinkPotion(game.now);
+    expect(me.hp).toBeCloseTo(50 + 80 * 0.6, 5);
+    game.run(WOUND.ms);
+    expect(me.wounded).toBe(false);
+    expect(gain(1000)).toBeCloseTo(9, 5);
+  });
+
+  it("ก็อบลินตีโดนติดแผลฉกรรจ์ หลบได้ไม่ติด สไลม์กับหมาป่าไม่ทำให้ติด", () => {
+    const after = (kind: "slime" | "wolf" | "goblin", dodge: boolean) => {
+      let dodging = false;
+      const game = setup(arena(spawn(kind, MONSTERS[kind].levels[0])), () => (dodging ? 0 : 0.5));
+      const me = game.add("a", game.monster.x + 15, game.monster.y);
+      game.monster.provoke(me);
+      dodging = dodge;
+      let wounded = false;
+      const events = game.run(5000, () => { me.hp = me.stats.hp; wounded ||= me.wounded; });
+      expect(hitsOn(events, "a").length).toBeGreaterThan(0);
+      return wounded;
+    };
+    expect([after("goblin", false), after("goblin", true), after("wolf", false), after("slime", false)]).toEqual([true, false, false, false]);
+  });
+
+  it("อัปเลเวลขณะติดแผลฉกรรจ์ยังได้ HP เต็ม", () => {
+    const me = setup(arena([])).add("a", 100, 100, 1);
+    me.hp = 5;
+    me.wound(1000);
+    me.gainXp(60);
+    expect(me.hp).toBe(playerStats(2).hp);
+  });
+
+  it("ความเร็วโจมตีที่เพิ่มทีละน้อยมีผลจริง แม้รอบฟันไม่ลงตัวกับ tick", () => {
+    const swings = (attackSpeed: number) => {
+      const game = setup(arena([]));
+      game.add("a", 100, 100, 5, bagWith(worn("weapon", { attackSpeed }))).attacking = true;
+      return game.run(30_000).filter((e) => e.t === "swing").length;
+    };
+    expect(swings(0)).toBe(60);
+    expect(Math.abs(swings(0.1) - 66)).toBeLessThanOrEqual(1);
+    expect(Math.abs(swings(1) - 120)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("รางวัล", () => {
+  it("สองคนช่วยกันฆ่าได้ทองทั้งคู่และสุ่มของแยกกัน คนที่ตีไม่ถึง 10% ไม่ได้", () => {
+    const rolls = { on: false, count: 0 };
+    // หลังมอนสเตอร์ตาย คนแรกสุ่มได้ของ คนที่สองไม่ได้
+    const game = setup(arena(spawn("goblin", 8)), () => (rolls.on && rolls.count++ === 0 ? 0.01 : 0.5));
+    const { monster } = game;
+    const [a, b, c] = ["a", "b", "c"].map((id) => game.add(id, monster.x, monster.y + 200, 5));
+    monster.damageBy.set(a!.accountId, monster.stats.hp * 0.8).set(b!.accountId, monster.stats.hp * 0.1).set(c!.accountId, monster.stats.hp * 0.09);
+    monster.hp = 0;
+    rolls.on = true;
+    game.run(TICK);
+    expect([a, b, c].map((f) => f!.bag.gold)).toEqual([8, 8, 0]);
+    expect([a, b, c].map((f) => f!.bag.items.length)).toEqual([1, 0, 0]);
+    expect(a!.loot).toEqual([{ gold: 8, item: a!.bag.items[0], sold: undefined }]);
+    expect([b!.loot, c!.loot]).toEqual([[{ gold: 8, item: undefined, sold: undefined }], []]);
   });
 });

@@ -15,7 +15,7 @@ function contrast(a: string, b: string): number {
 
 it("พื้นกรอบมืด และข้อความทุกสีอ่านออก", () => {
   expect(luminance(variable("panel"))).toBeLessThan(0.02);
-  for (const [text, back] of [["ink", "panel"], ["dim", "panel"], ["gold", "panel"], ["bad", "panel"], ["name", "panel"], ["on-gold", "gold"], ["ink", "button"]] as const) {
+  for (const [text, back] of [["ink", "panel"], ["dim", "panel"], ["gold", "panel"], ["bad", "panel"], ["name", "panel"], ["on-gold", "gold"], ["ink", "button"], ["common", "panel"], ["good", "panel"], ["rare", "panel"], ["legendary", "panel"]] as const) {
     expect(contrast(text, back), `${text} บน ${back}`).toBeGreaterThanOrEqual(4.5);
   }
 });

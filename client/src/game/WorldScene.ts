@@ -1,5 +1,5 @@
 import {
-  BASIC_ATTACK, type FxEvent, type GameMap, type SkillSlot, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf,
+  BASIC_ATTACK, type FxEvent, GATE_RANGE, type GameMap, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf,
 } from "@mmo/shared";
 import * as Phaser from "phaser";
 import type { GameRoom, PlayerView } from "../net/connection.ts";
@@ -13,7 +13,7 @@ import { Creature, loadCreatures } from "./Creature.ts";
 import { Effects } from "./Effects.ts";
 import { FloatingText } from "./FloatingText.ts";
 import type { Keyboard } from "./keyboard.ts";
-import { MapView, loadTheme } from "./MapView.ts";
+import { MapView, loadMerchant, loadTheme } from "./MapView.ts";
 import { Predictor } from "./prediction.ts";
 import { Skills, skillAngle } from "./skills.ts";
 import { themeOf } from "./themes/index.ts";
@@ -48,6 +48,7 @@ export class WorldScene extends Phaser.Scene {
   private sentAim = { attacking: false, angle: 0, at: -Infinity };
   private nextSwing = 0;
   private facing = "down";
+  private stats: Stats | undefined;
 
   constructor(private readonly keyboard: Keyboard, private readonly aim: Aim, private readonly auto: AutoAttack) {
     super("world");
@@ -60,6 +61,7 @@ export class WorldScene extends Phaser.Scene {
     this.load.on("loaderror", () => this.failLoading(new Error("โหลดภาพไม่สำเร็จ กำลังลองใหม่...")));
     for (const theme of new Set(Object.values(ZONES).map((zone) => themeOf(zone.theme)))) loadTheme(this, theme);
     loadKnight(this);
+    loadMerchant(this);
     loadCreatures(this);
   }
 
@@ -107,6 +109,7 @@ export class WorldScene extends Phaser.Scene {
     this.corpses = [];
     this.dead.clear();
     this.skills = new Skills();
+    this.skills.haste = this.stats?.haste ?? 0;
     this.facing = "down";
     this.room = room;
     this.predictor = undefined;
@@ -130,6 +133,18 @@ export class WorldScene extends Phaser.Scene {
   setBrightness(value: number): void {
     this.brightness = value;
     if (this.atmosphere) this.atmosphere.brightness = value;
+  }
+
+  /** ค่าพลังรวมของที่ใส่ ใช้กับจังหวะฟันและคูลดาวน์ที่เห็น */
+  setStats(stats: Stats): void {
+    this.stats = stats;
+    this.skills.haste = stats.haste;
+  }
+
+  /** ยืนใกล้พ่อค้าพอที่จะซื้อขายได้ */
+  get nearShop(): boolean {
+    const { me, map: { shop } } = this;
+    return !!me && !!shop && !me.dead && distance(shop, me) <= GATE_RANGE;
   }
 
   /** กดปุ่มสกิล */
@@ -238,7 +253,7 @@ export class WorldScene extends Phaser.Scene {
     if (!attacking) return;
     this.facing = facingOf(Math.cos(angle), Math.sin(angle));
     if (now < this.nextSwing) return;
-    this.nextSwing = now + BASIC_ATTACK.intervalMs;
+    this.nextSwing = now + attackIntervalMs(BASIC_ATTACK.intervalMs, this.stats?.attackSpeed ?? 0).ms;
     this.avatars.get(this.room!.sessionId)?.swing(angle, now);
   }
 

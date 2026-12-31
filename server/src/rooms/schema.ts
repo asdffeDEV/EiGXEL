@@ -18,6 +18,7 @@ export const Player = schema({
   maxMana: t.uint16(),
   dead: t.boolean(),
   guarding: t.boolean(),
+  wounded: t.boolean(),
 }, "Player");
 export type Player = SchemaType<typeof Player>;
 
