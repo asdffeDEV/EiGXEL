@@ -1,6 +1,6 @@
 type Axis = -1 | 0 | 1;
 const KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD"]);
-const ACTIONS = ["KeyE", "Digit1", "Digit2", "Digit3"] as const;
+const ACTIONS = ["KeyE", "Digit1", "Digit2", "Digit3", "KeyF", "KeyC", "KeyM", "Escape"] as const;
 export type ActionKey = (typeof ACTIONS)[number];
 
 /** ใช้ event.code (ตำแหน่งปุ่ม) ไม่ใช่ตัวอักษร จึงเดินได้ทุกภาษาแป้นพิมพ์ */

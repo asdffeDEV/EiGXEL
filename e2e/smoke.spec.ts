@@ -1,4 +1,5 @@
 import { type Browser, type Page, expect, test } from "@playwright/test";
+import { startRenderProxy } from "./renderProxy.ts";
 
 type Position = { x: number; y: number };
 const position = (page: Page) =>
@@ -12,9 +13,9 @@ const position = (page: Page) =>
 // ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
 
-async function enter(browser: Browser, name: string): Promise<Page> {
+async function enter(browser: Browser, name: string, url = "/"): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await page.goto("/");
+  await page.goto(url);
   await page.getByRole("button", { name: "สมัคร" }).click();
   await page.getByLabel("ชื่อ").fill(name);
   await page.getByLabel("รหัสผ่าน").fill("password1");
@@ -180,6 +181,29 @@ test("กด E ที่ประตูไปทุ่ง รีเฟรชแ�
   await expect.poll(() => position(page)).toBeTruthy();
 });
 
+test("หลังพร็อกซีแบบ Render ที่ไม่ส่งสัญญาณปิดต่อ ข้ามประตูและตายแล้วไปต่อได้เองโดยไม่ต้องรีเฟรช", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const proxy = await startRenderProxy(Number(new URL(baseURL!).port));
+  try {
+    const page = await enter(browser, "render", proxy.url);
+    let loads = 0;
+    page.on("load", () => loads++);
+    await goToField(page);
+    await expect.poll(() => position(page)).toBeTruthy();
+    // ลงใต้จนติดต้นไม้แล้วเลี้ยวขวาไปหาฝูงหมาป่า เลเวล 1 ยืนเฉยๆ ตายที่นั่น
+    await page.keyboard.down("KeyS");
+    await expect.poll(async () => (await position(page))!.y, { timeout: 20_000 }).toBeGreaterThan(500);
+    await page.keyboard.down("KeyD");
+    await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก", { timeout: 45_000 });
+    for (const key of ["KeyS", "KeyD"]) await page.keyboard.up(key);
+    await expect(page.locator(".overlay")).toBeHidden();
+    await expect.poll(() => position(page)).toBeTruthy();
+    expect(loads).toBe(0);
+  } finally {
+    proxy.stop();
+  }
+});
+
 type Fight = { me: { x: number; y: number; xp: number; level: number; hp: number }; monsters: { x: number; y: number; kind: string; hp: number }[] };
 const fight = (page: Page) => page.evaluate(() => {
   const { room } = (window as unknown as { __game: { room: { sessionId: string; state: any } } }).__game;
@@ -241,4 +265,37 @@ test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EX
   expect(text).not.toBe("EXP 0 / 60");
   await page.reload();
   await expect(xpBar).toHaveText(/EXP [1-9]/);
+});
+
+test("เปิดออโต้แล้วฆ่าสไลม์ได้โดยไม่กดเมาส์ หยุดเมื่อเปิดแชต และค่าพลังกับแผนที่ย่อเปิดปิดได้", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await enter(browser, "auto");
+  const [stats, map] = [page.getByRole("region", { name: "ค่าพลัง" }), page.getByRole("img", { name: "แผนที่ย่อ" })];
+  await page.keyboard.press("KeyC");
+  await expect(stats).toContainText("พลังโจมตี12");
+  await page.keyboard.press("Escape");
+  await expect(stats).toBeHidden();
+  await expect(map).toBeVisible();
+  await page.keyboard.press("KeyM");
+  await expect(map).toBeHidden();
+
+  await goToField(page);
+  await expect.poll(async () => (await fight(page)).monsters.length).toBeGreaterThan(20);
+  const attacking = () => page.evaluate(() => (window as unknown as { __game: { sentAim: { attacking: boolean } } }).__game.sentAim.attacking);
+  const auto = page.getByRole("button", { name: "ออโต้" });
+  await page.keyboard.press("KeyF");
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  expect(await attacking()).toBe(false);
+  const stuck = { x: 0, y: 0, turns: 0 };
+  await expect.poll(async () => { await approachSlime(page, stuck); return attacking(); }, { intervals: [0], timeout: 40_000 }).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect.poll(attacking).toBe(false);
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
+
+  await page.reload();
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await expect(map).toBeHidden();
+  await page.keyboard.press("KeyM");
+  await expect(map).toBeVisible();
 });

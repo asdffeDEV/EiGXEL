@@ -1,5 +1,5 @@
 import type { Room } from "@colyseus/sdk";
-import { CLOSE, type MonsterKind } from "@mmo/shared";
+import { CLOSE, type ClosingEvent, type MonsterKind } from "@mmo/shared";
 
 export interface PlayerView {
   name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean;
@@ -15,6 +15,7 @@ export type CloseAction = "rejoin" | "travel" | "replaced" | "idle" | "banned";
 export type Status = "connecting" | "online" | "reconnecting" | "travelling" | "replaced" | "idle" | "banned" | "signed_out";
 
 const MAX_DELAY_MS = 10_000;
+const LEAVE_TIMEOUT_MS = 1000;
 
 export function closeAction(code: number): CloseAction {
   if (code === CLOSE.REPLACED) return "replaced";
@@ -44,7 +45,8 @@ export class Connection {
 
   async stop(): Promise<void> {
     this.stopped = true;
-    await this.room?.leave();
+    // สัญญาณปิดอาจมาไม่ถึง จึงไม่รอนาน
+    await Promise.race([this.room?.leave(), new Promise((resolve) => setTimeout(resolve, LEAVE_TIMEOUT_MS))]);
   }
 
   private run(status: Status): Promise<void> {
@@ -72,16 +74,31 @@ export class Connection {
 
   private useRoom(room: GameRoom): void {
     this.room = room;
-    room.onDrop(() => this.setStatus("reconnecting"));
-    room.onReconnect(() => this.setStatus("online"));
-    room.onLeave((code) => {
+    let dropped = false;
+    const setDropped = (value: boolean) => {
+      dropped = value;
+      if (this.room === room) this.setStatus(value ? "reconnecting" : "online");
+    };
+    const end = (code: number) => {
       if (this.stopped || this.room !== room) return;
       this.room = undefined;
       const action = closeAction(code);
       if (action === "rejoin") void this.run("reconnecting");
       else if (action === "travel") void this.run("travelling");
       else this.setStatus(action);
-    });
+    };
+    /** ปิดฝั่งเราเองโดยไม่รอเซิร์ฟเวอร์ เพราะพร็อกซีของ Render ไม่ส่งสัญญาณปิดต่อ */
+    const close = (code: number) => {
+      end(code);
+      room.reconnection.enabled = false;
+      void room.leave(dropped);
+    };
+    room.onDrop(() => setDropped(true));
+    room.onReconnect(() => setDropped(false));
+    room.onLeave(end);
+    room.onMessage("closing", ({ code }: ClosingEvent) => close(code));
+    // มีรหัส = เซิร์ฟเวอร์ปฏิเสธการต่อกลับ ไม่มีรหัส = ยังติดต่อไม่ได้ ซึ่ง SDK ลองใหม่เอง
+    room.onError((code) => { if (dropped && typeof code === "number") close(code); });
     for (const listener of this.roomListeners) listener(room);
     this.setStatus("online");
   }

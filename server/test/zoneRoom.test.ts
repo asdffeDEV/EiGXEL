@@ -1,4 +1,5 @@
 import { inspect } from "node:util";
+import { CloseCode } from "@colyseus/core";
 import { CLOSE, GAME_VERSION, IDLE_MS, TOWN } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
@@ -206,6 +207,8 @@ it("ปิดเซิร์ฟเวอร์แล้วตำแหน่ง�
   const room = await game.join((await game.signUp("nari")).token);
   walk(room, 5);
   await vi.waitFor(() => expect(me(room).lastSeq).toBe(5));
+  const reason = new Promise((resolve) => room.onMessage("closing", resolve));
   await game.server.gracefullyShutdown(false);
+  expect(await reason).toEqual({ code: CloseCode.SERVER_SHUTDOWN });
   expect(await game.t.db.query("select x from characters")).toEqual([{ x: TOWN.spawn.x + 20 }]);
 });

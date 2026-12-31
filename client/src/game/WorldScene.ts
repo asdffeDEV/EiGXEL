@@ -5,6 +5,7 @@ import * as Phaser from "phaser";
 import type { GameRoom, PlayerView } from "../net/connection.ts";
 import { formatNumber } from "../ui/format.ts";
 import type { Aim } from "./aim.ts";
+import type { AutoAttack } from "./autoAttack.ts";
 import { Atmosphere } from "./Atmosphere.ts";
 import { Avatar, loadKnight } from "./Avatar.ts";
 import { cameraZoom } from "./camera.ts";
@@ -48,9 +49,10 @@ export class WorldScene extends Phaser.Scene {
   private nextSwing = 0;
   private facing = "down";
 
-  constructor(private readonly keyboard: Keyboard, private readonly aim: Aim) {
+  constructor(private readonly keyboard: Keyboard, private readonly aim: Aim, private readonly auto: AutoAttack) {
     super("world");
     aim.onRelease(() => this.stopAttack());
+    auto.onStop(() => { if (!aim.attacking) this.stopAttack(); });
     this.created = new Promise((resolve, reject) => { this.markCreated = resolve; this.failLoading = reject; });
   }
 
@@ -170,7 +172,9 @@ export class WorldScene extends Phaser.Scene {
       const input: MoveInput | null = predictor.tick(dx, dy, dash);
       if (input) room.send("move", input);
     }
-    this.attack(canAct && this.aim.attacking, now);
+    // กดเมาส์ค้างอยู่ให้ฟันตามเมาส์ก่อนออโต้เสมอ
+    const auto = canAct && !this.aim.attacking ? this.auto.target(predictor.renderPosition(1), room.state.monsters.values()) : undefined;
+    this.attack(canAct && (this.aim.attacking || auto !== undefined), now, auto);
 
     const present = new Set<string>();
     room.state.players.forEach((player, id) => {
@@ -221,10 +225,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** ส่งทิศฟันเมื่อเปลี่ยน และเล่นท่าของตัวเองทันทีโดยไม่รอเซิร์ฟเวอร์ */
-  private attack(attacking: boolean, now: number): void {
+  private attack(attacking: boolean, now: number, auto: number | undefined): void {
     const { sentAim } = this;
     if (!attacking && !sentAim.attacking) return;
-    const angle = this.aimAngle();
+    const angle = auto ?? this.aimAngle();
     const turned = Math.abs(Math.sin((angle - sentAim.angle) / 2)) > 0.02;
     if (attacking !== sentAim.attacking || (turned && now - sentAim.at >= AIM_INTERVAL_MS)) {
       this.room!.send("aim", { angle, attacking });

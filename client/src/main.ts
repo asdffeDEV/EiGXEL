@@ -1,6 +1,7 @@
 import { ColyseusSDK } from "@colyseus/sdk";
 import { type ChatEvent, GAME_VERSION, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
 import { Aim } from "./game/aim.ts";
+import { AutoAttack } from "./game/autoAttack.ts";
 import { Keyboard } from "./game/keyboard.ts";
 import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
@@ -9,11 +10,14 @@ import "./style.css";
 import { showAuthScreen } from "./ui/authScreen.ts";
 import { loadBrightness, saveBrightness } from "./ui/brightness.ts";
 import { ChatBox } from "./ui/chatBox.ts";
+import { loadFlag, saveFlag } from "./ui/flags.ts";
 import { GAME_NAME } from "./ui/gameName.ts";
 import { Hud } from "./ui/hud.ts";
+import { Minimap } from "./ui/minimap.ts";
 import { Overlay, WAKING } from "./ui/overlay.ts";
 import { openSettings } from "./ui/settings.ts";
 import { SkillBar } from "./ui/skillBar.ts";
+import { StatsWindow } from "./ui/statsWindow.ts";
 import { StatusBar } from "./ui/statusBar.ts";
 
 document.title = GAME_NAME;
@@ -43,9 +47,10 @@ async function main() {
   const keyboard = new Keyboard(window);
   const canvas = document.querySelector<HTMLElement>("#game")!;
   const aim = new Aim(canvas);
+  const auto = new AutoAttack(loadFlag("auto", false), (on) => { saveFlag("auto", on); skillBar.setAuto(on); });
   /** เปิดแชตหรือหน้าต่างอยู่ต้องหยุดทั้งเดินและฟัน */
-  const control = (enabled: boolean) => { keyboard.enabled = aim.enabled = enabled; };
-  const scene = await startGame(canvas, keyboard, aim);
+  const control = (enabled: boolean) => { keyboard.enabled = aim.enabled = auto.enabled = enabled; };
+  const scene = await startGame(canvas, keyboard, aim, auto);
   let brightness = loadBrightness();
   scene.setBrightness(brightness);
   let currentRoom: GameRoom | undefined;
@@ -64,24 +69,35 @@ async function main() {
     });
     chat.available = scene.online;
     control(true);
-  });
+  }, () => stats.toggle());
+  const minimap = new Minimap(ui);
+  const stats = new StatsWindow(ui);
   const status = new StatusBar(ui);
-  const skillBar = new SkillBar(ui, (slot) => scene.useSkill(slot));
+  const skillBar = new SkillBar(ui, (slot) => scene.useSkill(slot), () => auto.toggle());
+  skillBar.setAuto(auto.on);
   let me: PlayerView | undefined;
   setInterval(() => { if (me) skillBar.update(me, (slot) => scene.cooldown(slot)); }, 50);
+  setInterval(() => { if (currentRoom?.state?.players) minimap.draw(currentRoom.state, currentRoom.sessionId, performance.now()); }, 200);
   keyboard.onPress((key) => {
     if (key === "KeyE") currentRoom?.send("use", {});
+    else if (key === "KeyF") auto.toggle();
+    else if (key === "KeyC") stats.toggle();
+    else if (key === "KeyM") minimap.toggle();
+    else if (key === "Escape") stats.close();
     else scene.useSkill(Number(key.slice(-1)) as SkillSlot);
   });
   connection.onRoom((room) => {
     currentRoom = room;
     hud.setZone(ZONES[room.name as ZoneId].name);
+    minimap.setMap(ZONES[room.name as ZoneId]);
     scene.useRoom(room);
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
     room.onStateChange((state) => {
       hud.setOnline(state.online);
       me = state.players.get(room.sessionId);
-      if (me) status.update(me);
+      if (!me) return;
+      status.update(me);
+      stats.update(me);
     });
   });
   connection.onStatus((status) => {

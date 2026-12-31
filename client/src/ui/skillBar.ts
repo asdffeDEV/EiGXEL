@@ -13,11 +13,21 @@ export class SkillBar {
     return { button, shade, wait, note };
   });
 
-  constructor(root: HTMLElement, onUse: (slot: SkillSlot) => void) {
-    root.append(el("section", { className: "skills", ariaLabel: "สกิล" }, ...this.slots.map(({ button }) => button)));
+  private readonly autoState = el("small");
+  private readonly auto = el("button", { type: "button", className: "skill auto", title: "ฟันมอนสเตอร์ใกล้ตัวให้เอง" }, el("kbd", {}, "F"), el("span", {}, "ออโต้"), this.autoState);
+
+  constructor(root: HTMLElement, onUse: (slot: SkillSlot) => void, onAuto: () => void) {
+    root.append(el("section", { className: "skills", ariaLabel: "สกิล" }, ...this.slots.map(({ button }) => button), this.auto));
+    this.auto.onclick = () => { this.auto.blur(); onAuto(); };
     this.slots.forEach(({ button }, i) => {
       button.onclick = () => { button.blur(); onUse((i + 1) as SkillSlot); };
     });
+  }
+
+  setAuto(on: boolean): void {
+    this.auto.dataset.state = on ? "ready" : "off";
+    this.auto.ariaPressed = String(on);
+    this.autoState.textContent = on ? "เปิดอยู่" : "ปิดอยู่";
   }
 
   update(me: PlayerView, remaining: (slot: SkillSlot) => number): void {

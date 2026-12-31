@@ -67,10 +67,14 @@ it("ข้อความ aim ผิดรูปแบบถูกทิ้ง",
 
 /** สไลม์ข้างตัวตีให้ตาย */
 async function die(room: Joined) {
-  dummy(room, 9999);
-  serverSeat(room).fighter.hp = 1;
+  const slime = dummy(room, 9999);
+  const { fighter } = serverSeat(room);
+  fighter.hp = 1;
   room.send("aim", { angle: 0, attacking: true });
-  await vi.waitFor(() => { serverSeat(room).fighter.attacking = false; expect(me(room).dead).toBe(true); }, { timeout: 8000 });
+  // สไลม์สู้เมื่อโดนตีเท่านั้น ต้องรอให้ฟันโดนก่อนจึงหยุด
+  await vi.waitFor(() => expect(slime.hp).toBeLessThan(9999));
+  fighter.attacking = false;
+  await vi.waitFor(() => expect(me(room).dead).toBe(true), { timeout: 8000 });
 }
 
 it("ตายแล้วขยับ ฟัน หรือใช้ประตูไม่ได้ และกลับเมืองด้วย HP เต็มหลัง 3 วินาที", async () => {

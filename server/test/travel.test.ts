@@ -5,6 +5,8 @@ import { type Joined, useGameServer } from "./gameServer.ts";
 const game = useGameServer();
 const me = (room: Joined) => room.state.players.get(room.sessionId)!;
 const closed = (room: Joined) => new Promise<number>((resolve) => room.onLeave((code) => resolve(code)));
+/** ข้อความที่มาก่อนการปิด เพราะพร็อกซีของ Render ไม่ส่งสัญญาณปิดต่อ */
+const closing = (room: Joined) => new Promise((resolve) => room.onMessage("closing", resolve));
 const [toField, tower] = ZONES.town.gates;
 const zoneInDb = async () => (await game.t.db.query<{ zone: string }>("select zone from characters order by account_id")).map((r) => r.zone);
 
@@ -16,8 +18,10 @@ async function signUpAt(name: string, zone: string, { x, y }: { x: number; y: nu
 const atGate = (name: string) => signUpAt(name, "town", { x: toField!.x, y: toField!.y + 24 });
 async function travel(room: Joined) {
   const code = closed(room);
+  const reason = closing(room);
   room.send("use", {});
   expect(await code).toBe(CLOSE.TRAVEL);
+  expect(await reason).toEqual({ code: CLOSE.TRAVEL });
 }
 
 it("กด E ที่ประตูเมืองแล้วเข้าใหม่อยู่หน้าประตูฝั่งทุ่ง และกดกลับได้", async () => {

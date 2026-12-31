@@ -78,7 +78,25 @@ kbd { font: inherit; color: var(--ink); }
 .skill[data-state="ready"] { border-color: var(--gold); }
 .skill[data-state="locked"] span { color: var(--dim); }
 .skill[data-state="dry"] small { color: var(--bad); }
+.skill.auto { width: 66px; }
+.skill[data-state="off"] span { color: var(--dim); }
+#ui > .minimap { position: fixed; top: 64px; right: 12px; width: 246px; padding: 4px; background: #0e0d12d9; border: 1px solid var(--edge); pointer-events: none; }
+.minimap canvas { display: block; width: 100%; }
+.minimap p { display: flex; flex-wrap: wrap; justify-content: space-between; margin: 4px 2px 0; font-size: 12px; line-height: 1.5; }
+.minimap p:empty { display: none; }
+.minimap .slime { color: #8fe36b; } .minimap .slime::before { content: "● "; }
+.minimap .wolf { color: #ffb04a; } .minimap .wolf::before { content: "◆ "; }
+.minimap .goblin { color: #ff6b5e; } .minimap .goblin::before { content: "▲ "; }
+#ui > .stats { position: fixed; z-index: 2; top: 104px; left: 12px; width: 230px; padding: 8px 12px 12px; background: #0e0d12f2; border: 1px solid var(--edge); font-size: 14px; pointer-events: none; }
+.stats header { display: flex; align-items: center; justify-content: space-between; }
+.stats h2 { margin: 0; font-size: 16px; color: var(--gold); }
+.stats button { padding: 2px 9px; pointer-events: auto; }
+.stats p { margin: 6px 0; color: var(--name); overflow-wrap: anywhere; }
+.stats dl { display: grid; grid-template-columns: auto auto; gap: 5px 12px; margin: 0; }
+.stats dt { color: var(--dim); }
+.stats dd { margin: 0; text-align: right; }
 #ui > .fallen { position: fixed; inset: 38% 0 auto; margin: 0; padding: 14px; text-align: center; font-size: 22px; color: var(--bad); background: #0b0a0eb8; pointer-events: none; }
-@media (max-width: 900px) { #ui > .keys { display: none; } }
+@media (max-width: 1160px) { #ui > .keys { display: none; } }
+@media (max-width: 900px), (max-height: 620px) { #ui > .minimap { width: 160px; } .minimap p { display: none; } }
 @media (max-width: 560px) { .hud > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }

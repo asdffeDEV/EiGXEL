@@ -7,7 +7,14 @@ function signal<A extends unknown[]>() {
     emit: (...args: A) => listeners.forEach((l) => l(...args)),
   });
 }
-const fakeRoom = () => ({ onDrop: signal<[]>(), onReconnect: signal<[]>(), onLeave: signal<[number]>(), leave: vi.fn(async () => 4000) });
+const fakeRoom = () => {
+  const closing = signal<[{ code: number }]>();
+  return {
+    onDrop: signal<[]>(), onReconnect: signal<[]>(), onLeave: signal<[number]>(), onError: signal<[number | undefined, string]>(),
+    onMessage: (_type: "closing", cb: (event: { code: number }) => void) => closing(cb), closing,
+    reconnection: { enabled: true }, leave: vi.fn(async (_consented?: boolean) => 4000),
+  };
+};
 type FakeRoom = ReturnType<typeof fakeRoom>;
 
 let rooms: FakeRoom[];
@@ -118,4 +125,49 @@ it("ห้องปลายทางเพิ่งปิดพอดี ลอ
   rooms[0]!.onLeave.emit(4103);
   await vi.advanceTimersByTimeAsync(5000);
   expect(statuses.at(-1)).toBe("online");
+});
+
+it("ได้ข้อความ closing แล้วทำทันทีโดยไม่รอสัญญาณปิด และปิดฝั่งตัวเองโดยไม่ต่อกลับห้องเดิม", async () => {
+  await connection.start();
+  const [old] = rooms;
+  old!.closing.emit({ code: 4103 });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(statuses).toEqual(["connecting", "online", "travelling", "online"]);
+  expect(old!.reconnection.enabled).toBe(false);
+  expect(old!.leave).toHaveBeenCalledWith(false);
+  // สัญญาณปิดที่ตามมาทีหลังต้องไม่รบกวนห้องใหม่
+  old!.onDrop.emit();
+  old!.onLeave.emit(1005);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(statuses.at(-1)).toBe("online");
+});
+
+it("ถูกแทนที่ด้วยข้อความ closing ไม่ต่อใหม่เอง", async () => {
+  await connection.start();
+  rooms[0]!.closing.emit({ code: 4100 });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(join).toHaveBeenCalledTimes(1);
+  expect(statuses.at(-1)).toBe("replaced");
+});
+
+it("เซิร์ฟเวอร์ปฏิเสธการต่อกลับ ให้เข้าใหม่เลย แต่ error ของสายที่ยังต่อไม่ได้ให้ลองต่อ", async () => {
+  await connection.start();
+  rooms[0]!.onDrop.emit();
+  rooms[0]!.onError.emit(undefined, "");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(join).toHaveBeenCalledTimes(1);
+  rooms[0]!.onError.emit(4003, "ที่นั่งหมดอายุแล้ว");
+  await vi.advanceTimersByTimeAsync(0);
+  expect(join).toHaveBeenCalledTimes(2);
+  expect(statuses.at(-1)).toBe("online");
+});
+
+it("ออกจากระบบไม่รอสัญญาณปิดนานเกิน 1 วินาที", async () => {
+  await connection.start();
+  rooms[0]!.leave.mockImplementation(() => new Promise(() => {}));
+  const stopped = vi.fn();
+  void connection.stop().then(stopped);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(stopped).toHaveBeenCalled();
 });
