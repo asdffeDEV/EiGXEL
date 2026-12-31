@@ -36,7 +36,7 @@
   "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
   "license": "OGA-BY 3.0",
   "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
-  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
  },
  {
   "files": [
@@ -50,7 +50,7 @@
   "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
   "license": "OGA-BY 3.0",
   "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
-  "changes": "รวมชั้นภาพเป็นแผ่นเดียว"
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
  },
  {
   "files": [
@@ -125,10 +125,9 @@
  },
  {
   "files": [
-   "mistkeep-sa/floor.png",
-   "mistkeep-sa/torch.png"
+   "mistkeep-sa/floor.png"
   ],
-  "pack": "LPC Base Assets (castle)",
+  "pack": "LPC Base Assets (castle floors)",
   "authors": [
    "Daniel Armstrong (HughSpectrum)"
   ],
@@ -136,6 +135,19 @@
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
   "changes": "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี"
+ },
+ {
+  "files": [
+   "mistkeep-sa/torch.png"
+  ],
+  "pack": "LPC Base Assets (castle lights)",
+  "authors": [
+   "Daniel Armstrong (HughSpectrum)"
+  ],
+  "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ตัดเฉพาะส่วนที่ใช้"
  },
  {
   "files": [
@@ -204,7 +216,7 @@
   "files": [
    "login.png"
   ],
-  "pack": "ภาพหน้าล็อกอิน: LPC Base Assets, LPC Base Assets (castle), LPC Castle Mega-Pack, LPC Grave Markers Rework, Statues & Fountains Collection",
+  "pack": "ภาพหน้าล็อกอิน: LPC Base Assets, LPC Base Assets (castle floors), LPC Base Assets (castle lights), LPC Castle Mega-Pack, LPC Grave Markers Rework, Statues & Fountains Collection",
   "authors": [
    "ak-blanc",
    "Barbara Rivera",

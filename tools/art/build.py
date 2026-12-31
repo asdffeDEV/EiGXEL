@@ -64,13 +64,13 @@ def layer(part):
     return sheet
 
 
-def knight(name, parts, finish=lambda sheet: sheet):
+def knight(name, parts, finish=lambda sheet: sheet, changes="รวมชั้นภาพเป็นแผ่นเดียว"):
     sheet = Image.new("RGBA", (576, 512))
     for part in parts:
         sheet.alpha_composite(layer(part))
     authors = {a.strip() for p in parts for n in ("walk", "idle") for a in rows[f"{p}/{n}.png"][2].split(",")}
     credit([save(finish(sheet), f"knight/{name}.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(parts),
-           sorted(authors - {""}, key=str.lower), ULPC_REPO, "OGA-BY 3.0", "รวมชั้นภาพเป็นแผ่นเดียว")
+           sorted(authors - {""}, key=str.lower), ULPC_REPO, "OGA-BY 3.0", changes)
 
 
 def grey(sheet):
@@ -80,10 +80,11 @@ def grey(sheet):
     return Image.merge("RGBA", (value, value, value, alpha))
 
 
+CAPE = "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
 knight("body", ["body/bodies/male", "head/heads/human/male", "legs/armour/plate/male", "feet/armour/plate/male",
                 "torso/armour/plate/male", "arms/armour/plate/male"])
-knight("cape-back", ["cape/tattered/bg"], grey)
-knight("cape-front", ["cape/tattered/fg"], grey)
+knight("cape-back", ["cape/tattered/bg"], grey, CAPE)
+knight("cape-front", ["cape/tattered/fg"], grey, CAPE)
 for i, helmet in enumerate(["barbuta/male", "greathelm/male", "sugarloaf/male", "armet/adult"]):
     knight(f"helmet-{i}", ["hat/helmet/" + helmet])
 
@@ -106,9 +107,10 @@ SA = "CC-BY-SA 3.0"
 HUGH = ["Daniel Armstrong (HughSpectrum)"]
 CASTLE_AUTHORS = ["bluecarrot16", "Hyptosis", "Zabin", "Daniel Cook", "Evert", "Xenodora", "Lanea Zimmerman (Sharm)",
                   "theidiotmachine", *HUGH]
-credit([save(tiles("castlefloors_outside").crop((32, 96, 96, 160)), "mistkeep-sa/floor.png"),
-        save(tiles("castle_lightsources").crop((64, 0, 96, 64)), "mistkeep-sa/torch.png")],
-       "LPC Base Assets (castle)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี")
+credit([save(tiles("castlefloors_outside").crop((32, 96, 96, 160)), "mistkeep-sa/floor.png")],
+       "LPC Base Assets (castle floors)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี")
+credit([save(tiles("castle_lightsources").crop((64, 0, 96, 64)), "mistkeep-sa/torch.png")],
+       "LPC Base Assets (castle lights)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้")
 
 GRASS = (47, 129, 54, 255)
 demo = image(fetch(OGA + "castle-demo-dark.png"))

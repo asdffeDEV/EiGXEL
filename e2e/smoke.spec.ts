@@ -90,6 +90,11 @@ test("ภาพโหลดไม่สำเร็จ บอกผู้เล�
   await page.getByLabel("รหัสผ่าน").fill("password1");
   await page.getByRole("button", { name: "สมัครและเข้าเกม" }).click();
   await expect(page.getByText("โหลดภาพไม่สำเร็จ")).toBeVisible();
+  // เน็ตยังไม่กลับตอนครบเวลาลองใหม่: ต้องรอในหน้าเกม ไม่ใช่เด้งไปหน้า error ของเบราว์เซอร์
+  await page.context().setOffline(true);
+  await page.waitForTimeout(6000);
+  await expect(page.getByText("โหลดภาพไม่สำเร็จ")).toBeVisible();
+  await page.context().setOffline(false);
   blocked = false;
   await expect.poll(() => position(page)).toBeTruthy();
 });
@@ -114,4 +119,20 @@ test("อ่านเครดิตภาพได้โดยไม่ต้�
   await page.keyboard.press("Escape");
   await expect(credits).toHaveCount(0);
   await expect(page.getByLabel("ชื่อ")).toBeVisible();
+});
+
+test("ภาพโหลดช้า บอกผู้เล่นว่ากำลังโหลด", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/art/knight/body.png", async (route) => { await held; await route.continue(); });
+  await page.goto("/");
+  await page.getByRole("button", { name: "สมัคร" }).click();
+  await page.getByLabel("ชื่อ").fill("slowart");
+  await page.getByLabel("รหัสผ่าน").fill("password1");
+  await page.getByRole("button", { name: "สมัครและเข้าเกม" }).click();
+  await expect(page.getByText("กำลังโหลดภาพ")).toBeVisible();
+  release();
+  await expect.poll(() => position(page)).toBeTruthy();
+  await expect(page.getByText("กำลังโหลดภาพ")).toBeHidden();
 });

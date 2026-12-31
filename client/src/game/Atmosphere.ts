@@ -1,5 +1,6 @@
 import { type GameMap, TILE } from "@mmo/shared";
 import * as Phaser from "phaser";
+import { viewArea } from "./camera.ts";
 import { ambientFor, flicker, toColor } from "./lighting.ts";
 import type { Theme } from "./themes/types.ts";
 
@@ -41,14 +42,12 @@ export class Atmosphere {
 
   update(now: number, player: { x: number; y: number }): void {
     if (!this.still) this.fog.setTilePosition(now * 0.006, now * 0.002);
-    const { width, height, zoom, midPoint } = this.scene.cameras.main;
-    // เผื่อขอบไว้หนึ่งช่อง กันเห็นขอบแสงตอนกล้องขยับ
-    const view = { w: width / zoom + TILE * 2, h: height / zoom + TILE * 2 };
-    const left = midPoint.x - view.w / 2, top = midPoint.y - view.h / 2;
-    this.drawLight(now, player, left, top, view.w, view.h, COARSE / zoom);
+    const camera = this.scene.cameras.main;
+    const { left, top, width, height } = viewArea(player, camera, this.map);
+    this.drawLight(now, player, left, top, width, height, COARSE / camera.zoom);
     if (this.embers && now >= this.nextEmber) {
       this.nextEmber = now + EMBER_MS;
-      const torches = this.map.lights.filter((l) => l.kind === "torch" && l.x > left && l.y > top && l.x < left + view.w && l.y < top + view.h);
+      const torches = this.map.lights.filter((l) => l.kind === "torch" && l.x > left && l.y > top && l.x < left + width && l.y < top + height);
       const torch = torches[Math.floor(Math.random() * torches.length)];
       if (torch) this.embers.emitParticleAt(torch.x + Math.random() * 6 - 3, torch.y - 4, 1);
     }

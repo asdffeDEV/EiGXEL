@@ -112,6 +112,13 @@ it("แท็บเก่าที่ถูกแทนตอนออฟไล�
   expect(await replaced).toBe(CLOSE.REPLACED);
 });
 
+it("แท็บรุ่นเก่าที่เพิ่งตื่นหลังอัปเดตเกม ไม่แย่งที่จากแท็บที่กำลังเล่น", async () => {
+  const { token } = await game.signUp("nari");
+  const current = await game.join(token, { tab: "new" });
+  await expect(game.sdk(token).join("town", { tab: "old", auto: true })).rejects.toMatchObject({ code: CLOSE.REPLACED });
+  expect([...game.room().seats.keys()]).toEqual([current.sessionId]);
+});
+
 it("แท็บเดิมต่อใหม่เองแทนที่นั่งค้างของตัวเองได้", async () => {
   const { token } = await game.signUp("nari");
   await game.join(token, { tab: "same" });

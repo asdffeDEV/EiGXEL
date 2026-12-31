@@ -13,6 +13,8 @@ export async function startGame(parent: HTMLElement, keyboard: Keyboard): Promis
     input: { keyboard: false, mouse: false, touch: false },
     audio: { noAudio: true },
     banner: false,
+    // ค่าเดิมคือรอไม่มีกำหนด ถ้าเน็ตค้างผู้เล่นจะติดหน้ารอตลอดไป แบบนี้รู้ผลใน 40 วินาที
+    loader: { timeout: 20_000, maxRetries: 1 },
     scene,
   });
   await scene.created;

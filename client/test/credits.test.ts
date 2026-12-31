@@ -33,3 +33,13 @@ it("CC-BY-SA อยู่เฉพาะโฟลเดอร์ -sa", () => {
 it("ภาพรวมไม่เกิน 3 MB", () => {
   expect(pngOnDisk.reduce((sum, name) => sum + statSync(join(ART, name)).size, 0)).toBeLessThan(3 * 1024 * 1024);
 });
+
+it("เครดิตบอกการดัดแปลงตรงกับที่ทำกับภาพจริง", () => {
+  const credits = JSON.parse(readFileSync(join(import.meta.dirname, "../public/art/credits.json"), "utf8")) as { files: string[]; changes: string }[];
+  const changes = (file: string) => credits.find((c) => c.files.includes(file))!.changes;
+  expect(changes("knight/cape-back.png")).toContain("สีเทา");
+  expect(changes("knight/cape-front.png")).toContain("สีเทา");
+  expect(changes("knight/body.png")).not.toContain("สีเทา");
+  expect(changes("mistkeep-sa/torch.png")).not.toContain("ความสด");
+  expect(changes("mistkeep-sa/floor.png")).toContain("ความสด");
+});

@@ -41,12 +41,13 @@ export class TownRoom extends Room<{ state: TownState }> {
     if (!token || !user) throw new ServerError(401, "กรุณาเข้าสู่ระบบ");
     const seats = [...(TownRoom.current?.seats.values() ?? [])];
     const { v, tab, auto } = JoinOptions.parse(options);
-    // ไคลเอนต์ทุกรุ่นโหลดหน้าใหม่เมื่อได้ 401 จึงได้โค้ดและแผนที่ชุดเดียวกับเซิร์ฟเวอร์
-    if (v !== GAME_VERSION) throw new ServerError(401, "เกมอัปเดตแล้ว กรุณาโหลดหน้าใหม่");
     // แท็บเก่าที่เพิ่งตื่นต้องไม่แย่งที่จากแท็บที่ผู้เล่นใช้อยู่
     if (auto && seats.some((s) => s.user.accountId === user.accountId && s.tab !== tab)) {
       throw new ServerError(CLOSE.REPLACED, "บัญชีนี้ถูกเปิดจากที่อื่น");
     }
+    // ไคลเอนต์ทุกรุ่นโหลดหน้าใหม่เมื่อได้ 401 จึงได้โค้ดและแผนที่ชุดเดียวกับเซิร์ฟเวอร์
+    // ต้องตรวจหลังข้อบน เพราะหน้าที่โหลดใหม่จะเข้าแบบผู้ใช้กดเองและแย่งที่ได้
+    if (v !== GAME_VERSION) throw new ServerError(401, "เกมอัปเดตแล้ว กรุณาโหลดหน้าใหม่");
     if (seats.length >= MAX_PLAYERS && !seats.some((s) => s.user.accountId === user.accountId)) {
       throw new ServerError(503, "เมืองเต็มแล้ว ลองใหม่อีกครั้งภายหลัง");
     }

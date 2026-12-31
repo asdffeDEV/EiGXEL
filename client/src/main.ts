@@ -36,6 +36,7 @@ async function main() {
   overlay.hide();
   const { username } = me ?? (await showAuthScreen(ui));
 
+  overlay.message("กำลังโหลดภาพ...");
   const keyboard = new Keyboard(window);
   const scene = await startGame(document.querySelector<HTMLElement>("#game")!, keyboard);
   let brightness = loadBrightness();
@@ -76,5 +77,6 @@ async function main() {
 
 main().catch((error: Error) => {
   overlay.message(error.message);
-  setTimeout(() => location.reload(), 5000);
+  // โหลดหน้าใหม่ตอนเน็ตหลุดจะกลายเป็นหน้า error ของเบราว์เซอร์ จึงรอให้ติดต่อได้ก่อน
+  setTimeout(() => void waitForServer(() => {}).then(() => location.reload()), 5000);
 });
