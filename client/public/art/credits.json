@@ -108,6 +108,66 @@
  },
  {
   "files": [
+   "knight/sword-slash-front.png",
+   "knight/sword-slash-back.png",
+   "knight/sword-walk-front.png",
+   "knight/sword-walk-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/sword/longsword",
+  "authors": [
+   "bluecarrot16",
+   "Johannes Sjölund (wulax)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมท่าเดินกับท่าล้ม"
+ },
+ {
+  "files": [
+   "monsters/wolf.png"
+  ],
+  "pack": "LPC Wolf Animation",
+  "authors": [
+   "Stephen Challener (Redshrike)",
+   "William.Thompsonj"
+  ],
+  "url": "https://opengameart.org/content/lpc-wolf-animation",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดช่องภาพใหม่"
+ },
+ {
+  "files": [
+   "monsters/goblin.png"
+  ],
+  "pack": "LPC Goblin",
+  "authors": [
+   "Stephen Challener (Redshrike)",
+   "William.Thompsonj"
+  ],
+  "url": "https://opengameart.org/content/lpc-goblin",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดช่องภาพใหม่"
+ },
+ {
+  "files": [
+   "monsters-sa/slime.png"
+  ],
+  "pack": "LPC Monsters",
+  "authors": [
+   "Charles Sanchez (CharlesGabriel)",
+   "bagzie",
+   "bluecarrot16"
+  ],
+  "url": "https://opengameart.org/content/lpc-monsters",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "จัดช่องภาพใหม่"
+ },
+ {
+  "files": [
    "mistkeep/grass.png",
    "mistkeep/dirt.png",
    "mistkeep/water.png",

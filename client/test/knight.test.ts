@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { appearanceOf } from "../src/game/appearance.ts";
-import { walkFrame } from "../src/game/walkCycle.ts";
+import { hurtFrame, slashFrame, walkFrame } from "../src/game/walkCycle.ts";
 
 it("ชื่อเดียวกันได้รูปลักษณ์เดิม และชื่อต่างๆ ได้ครบทั้ง 24 แบบ", () => {
   expect(appearanceOf("นักรบ")).toEqual(appearanceOf("นักรบ"));
@@ -20,4 +20,12 @@ it("ยืนนิ่งแล้วหายใจสลับทุก 700 ms
   expect(walkFrame("right", 99, false, 0)).toBe(63);
   expect(walkFrame("right", 99, false, 700)).toBe(64);
   expect(walkFrame("right", 99, false, 1400)).toBe(63);
+});
+
+it("ท่าฟันเล่น 6 ภาพตามทิศ และท่าล้มค้างภาพสุดท้าย", () => {
+  expect(slashFrame("up", 0)).toBe(8 * 9);
+  expect(slashFrame("right", 0.99)).toBe(11 * 9 + 5);
+  expect(slashFrame("down", 1)).toBe(10 * 9 + 5);
+  expect(hurtFrame(0)).toBe(12 * 9);
+  expect(hurtFrame(99_999)).toBe(12 * 9 + 5);
 });

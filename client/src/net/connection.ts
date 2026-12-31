@@ -1,8 +1,14 @@
 import type { Room } from "@colyseus/sdk";
-import { CLOSE } from "@mmo/shared";
+import { CLOSE, type MonsterKind } from "@mmo/shared";
 
-export interface PlayerView { name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean }
-export type ZoneView = { players: Map<string, PlayerView>; online: number };
+export interface PlayerView {
+  name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean;
+  level: number; xp: number; hp: number; maxHp: number; mana: number; maxMana: number; dead: boolean; guarding: boolean;
+}
+export interface MonsterView {
+  kind: MonsterKind; level: number; x: number; y: number; facing: string; hp: number; maxHp: number; pose: string;
+}
+export type ZoneView = { players: Map<string, PlayerView>; monsters: Map<string, MonsterView>; online: number };
 export type GameRoom = Room<any, ZoneView>;
 
 export type CloseAction = "rejoin" | "travel" | "replaced" | "idle" | "banned";

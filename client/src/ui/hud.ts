@@ -9,7 +9,7 @@ export class Hud {
     settings.onclick = () => { settings.blur(); onSettings(); };
     root.append(
       el("header", { className: "hud" }, this.zone, this.count, settings),
-      el("p", { className: "keys" }, el("kbd", {}, "W A S D"), " เดิน  ", el("kbd", {}, "Enter"), " แชต"),
+      el("p", { className: "keys" }, el("kbd", {}, "W A S D"), " เดิน  ", el("kbd", {}, "คลิกซ้ายค้าง"), " ฟัน  ", el("kbd", {}, "1 2 3"), " สกิล  ", el("kbd", {}, "E"), " ประตู  ", el("kbd", {}, "Enter"), " แชต"),
     );
   }
 
