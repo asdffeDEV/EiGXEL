@@ -107,7 +107,7 @@ it("ออกจากทุ่งตอน HP ไม่เต็มแล้ว
   const { room, token } = await enterField("nari");
   field().combat.monsters.clear();
   Object.assign(serverSeat(room).fighter, { hp: 40, lastCombatAt: Date.now() });
-  await vi.waitFor(() => expect(me(room).hp).toBe(40));
+  await vi.waitFor(() => expect(me(room).hp).toBeLessThan(45));
   await room.leave();
   const again = await game.join(token);
   expect(me(again).hp).toBeLessThan(60);

@@ -12,6 +12,8 @@ export interface MonsterDef {
   radius: number;
   windupMs: number;
   restMs: number;
+  /** ตีโดนแล้วติดแผลฉกรรจ์ */
+  wounds?: true;
   stats: (level: number) => Partial<Stats>;
 }
 
@@ -25,7 +27,7 @@ export const MONSTERS = {
     stats: (l) => ({ hp: 30 + 12 * l, atk: 5 + 2 * l, def: 2, dodge: 0.15 }),
   },
   goblin: {
-    name: "ก็อบลิน", levels: [6, 8], speed: 60, aggro: 90, reach: 22, radius: 8, windupMs: 450, restMs: 1300,
+    name: "ก็อบลิน", levels: [6, 8], speed: 60, aggro: 90, reach: 22, radius: 8, windupMs: 450, restMs: 1300, wounds: true,
     stats: (l) => ({ hp: 45 + 14 * l, atk: 6 + 2.4 * l, def: 10, dodge: 0.03 }),
   },
 } satisfies Record<string, MonsterDef>;
