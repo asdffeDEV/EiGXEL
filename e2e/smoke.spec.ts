@@ -93,3 +93,25 @@ test("ภาพโหลดไม่สำเร็จ บอกผู้เล�
   blocked = false;
   await expect.poll(() => position(page)).toBeTruthy();
 });
+
+test("ปรับความสว่างแล้วจำไว้หลังรีเฟรช", async ({ browser }) => {
+  const page = await enter(browser, "lamp");
+  await page.getByRole("button", { name: "ตั้งค่า" }).click();
+  await expect(page.getByLabel("ความสว่าง")).toHaveValue("50");
+  await page.getByLabel("ความสว่าง").fill("80");
+  await page.reload();
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.getByRole("button", { name: "ตั้งค่า" }).click();
+  await expect(page.getByLabel("ความสว่าง")).toHaveValue("80");
+});
+
+test("อ่านเครดิตภาพได้โดยไม่ต้องล็อกอิน", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "เครดิตภาพ" }).click();
+  const credits = page.getByRole("dialog", { name: "เครดิตภาพ" });
+  await expect(credits).toContainText("Lanea Zimmerman");
+  await expect(credits).toContainText("CC-BY-SA 3.0");
+  await page.keyboard.press("Escape");
+  await expect(credits).toHaveCount(0);
+  await expect(page.getByLabel("ชื่อ")).toBeVisible();
+});

@@ -5,7 +5,7 @@
 """
 import csv, io, json, urllib.parse, urllib.request, zipfile
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE, OUT = ROOT / ".art-cache", ROOT / "client/public/art"
@@ -36,6 +36,8 @@ def image(data):
 
 
 def save(img, name):
+    if name.startswith("mistkeep") and "torch" not in name:
+        img = ImageEnhance.Color(img).enhance(0.72)   # สีหม่นแบบ Dark Fantasy เท่าภาพเป้าหมายในแบบงานภาพ
     path = OUT / name
     path.parent.mkdir(parents=True, exist_ok=True)
     img.save(path, optimize=True)
@@ -97,7 +99,7 @@ BASE_URL = "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-
 credit([save(tiles("grass"), "mistkeep/grass.png"), save(tiles("dirt2"), "mistkeep/dirt.png"),
         save(tiles("watergrass"), "mistkeep/water.png"), save(pine, "mistkeep/pine.png"),
         save(tiles("barrel").crop((32, 0, 64, 64)), "mistkeep/barrel.png")],
-       "LPC Base Assets", ["Lanea Zimmerman (Sharm)"], BASE_URL, "OGA-BY 3.0", "ตัดและรวมลำต้นกับยอดไม้")
+       "LPC Base Assets", ["Lanea Zimmerman (Sharm)"], BASE_URL, "OGA-BY 3.0", "ตัด รวมลำต้นกับยอดไม้ และลดความสดของสี")
 
 # ---------- ฉาก: CC-BY-SA ----------
 SA = "CC-BY-SA 3.0"
@@ -106,7 +108,7 @@ CASTLE_AUTHORS = ["bluecarrot16", "Hyptosis", "Zabin", "Daniel Cook", "Evert", "
                   "theidiotmachine", *HUGH]
 credit([save(tiles("castlefloors_outside").crop((32, 96, 96, 160)), "mistkeep-sa/floor.png"),
         save(tiles("castle_lightsources").crop((64, 0, 96, 64)), "mistkeep-sa/torch.png")],
-       "LPC Base Assets (castle)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้")
+       "LPC Base Assets (castle)", HUGH, BASE_URL, SA, "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี")
 
 GRASS = (47, 129, 54, 255)
 demo = image(fetch(OGA + "castle-demo-dark.png"))
@@ -163,9 +165,9 @@ def warm(img):
 warm(castle)
 save(castle, "mistkeep-sa/castle.png")
 house = Image.new("RGBA", (160, 160))
-wall = castle8.crop((0, 100, 80, 180))
-for x in (0, 80):
-    house.alpha_composite(wall, (x, 80))
+wall = castle8.crop((8, 104, 72, 184))
+for x in (0, 64, 128):
+    house.alpha_composite(wall.crop((0, 0, min(64, 160 - x), 80)), (x, 80))
 slate = tiles("house").crop((98, 130, 190, 190))
 for x in (0, 92):
     for y in (4, 64):
@@ -180,15 +182,15 @@ for x in (14, 122):
 save(house, "mistkeep-sa/house.png")
 # ซุ้มประตูเมือง: กำแพงอิฐ เชิงเทินด้านบน และบานประตูใหญ่
 gate = Image.new("RGBA", (192, 112))
-for x in (0, 80, 160):
-    gate.alpha_composite(wall.crop((0, 0, min(80, 192 - x), 80)), (x, 32))
+for x in (0, 64, 128):
+    gate.alpha_composite(wall, (x, 32))
 merlons = castle8.crop((840, 136, 920, 160))
 for x in (0, 80, 160):
     gate.alpha_composite(merlons.crop((0, 0, min(80, 192 - x), 24)), (x, 10))
 gate.alpha_composite(castle8.crop((352, 512, 416, 576)), (64, 48))
 save(gate, "mistkeep-sa/gate.png")
 credit(["mistkeep-sa/castle.png", "mistkeep-sa/tower.png", "mistkeep-sa/house.png", "mistkeep-sa/gate.png"], "LPC Castle Mega-Pack", CASTLE_AUTHORS,
-       "https://opengameart.org/content/lpc-castle-mega-pack", SA, "ตัด ประกอบ เปลี่ยนสีหน้าต่าง และใช้หลังคาจาก LPC Base Assets")
+       "https://opengameart.org/content/lpc-castle-mega-pack", SA, "ตัด ประกอบ เปลี่ยนสีหน้าต่าง ลดความสดของสี และใช้หลังคาจาก LPC Base Assets")
 
 markers = image(zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc_grave_markers_rework-1.3.zip")))
                 .read("PNG/32x32/grave_markers-shadow.png"))
@@ -198,11 +200,15 @@ for i, box in enumerate([(64, 0, 96, 32), (64, 32, 96, 64), (96, 32, 128, 64), (
     graves.alpha_composite(cell, (i * 32, 64 - cell.height))
 credit([save(graves, "mistkeep-sa/graves.png")], "LPC Grave Markers Rework",
        ["Barbara Rivera", "Casper Nilsson", "Carlo Enrico Victoria (Nemisys)", "Tuomo Untinen (Reemax)", "ak-blanc", "Johann C", "Jordan Irwin (AntumDeluge)"],
-       "https://opengameart.org/content/lpc-grave-markers-remix", SA, "ตัดเฉพาะแบบที่ใช้")
+       "https://opengameart.org/content/lpc-grave-markers-remix", SA, "ตัดเฉพาะแบบที่ใช้ และลดความสดของสี")
 credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png")], "Statues & Fountains Collection",
        ["Casper Nilsson", "Daniel Cook", "Rayane Félix (RayaneFLX)", "Wolthera van Hövell tot Westerflier (TheraHedwig)", "Hyptosis", "mold",
         "Zachariah Husiar (Zabin)", "Clint Bellanger"],
-       "https://opengameart.org/content/statues-fountains-collection", SA, "ไม่ได้แก้")
+       "https://opengameart.org/content/statues-fountains-collection", SA, "ลดความสดของสี")
 
+# login.png คือภาพถ่ายฉากปราสาทในเกม ถ่ายใหม่เมื่อฉากเปลี่ยน
+scene = [c for c in credits if c["files"][0].startswith("mistkeep")]
+credit(["login.png"], "ภาพหน้าล็อกอิน: " + ", ".join(c["pack"] for c in scene),
+       sorted({a for c in scene for a in c["authors"]}, key=str.lower), BASE_URL, SA, "ประกอบเป็นฉากและใส่แสง")
 (OUT / "credits.json").write_text(json.dumps(credits, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 print(len(credits), "เครดิต")

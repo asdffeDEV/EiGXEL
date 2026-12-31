@@ -6,11 +6,14 @@ import { api, waitForServer } from "./net/api.ts";
 import { Connection, type GameRoom } from "./net/connection.ts";
 import "./style.css";
 import { showAuthScreen } from "./ui/authScreen.ts";
+import { loadBrightness, saveBrightness } from "./ui/brightness.ts";
 import { ChatBox } from "./ui/chatBox.ts";
+import { GAME_NAME } from "./ui/gameName.ts";
 import { Hud } from "./ui/hud.ts";
 import { Overlay, WAKING } from "./ui/overlay.ts";
 import { openSettings } from "./ui/settings.ts";
 
+document.title = GAME_NAME;
 const ui = document.querySelector<HTMLElement>("#ui")!;
 // ตอน dev หน้าเว็บอยู่คนละพอร์ตกับเซิร์ฟเวอร์เกม
 const sdk = new ColyseusSDK(import.meta.env.DEV ? `http://${location.hostname}:2567` : location.origin);
@@ -35,14 +38,20 @@ async function main() {
 
   const keyboard = new Keyboard(window);
   const scene = await startGame(document.querySelector<HTMLElement>("#game")!, keyboard);
+  let brightness = loadBrightness();
+  scene.setBrightness(brightness);
   let currentRoom: GameRoom | undefined;
   const chat = new ChatBox(ui, (text) => currentRoom?.send("chat", { text }), (typing) => { keyboard.enabled = !typing; });
   const hud = new Hud(ui, TOWN.name, async () => {
     chat.available = keyboard.enabled = false;
-    await openSettings(ui, username, async () => {
-      await api.logout();
-      await connection.stop();
-      location.reload();
+    await openSettings(ui, username, {
+      brightness,
+      onBrightness: (value) => { brightness = value; scene.setBrightness(value); saveBrightness(value); },
+      onLogout: async () => {
+        await api.logout();
+        await connection.stop();
+        location.reload();
+      },
     });
     chat.available = scene.online;
     keyboard.enabled = true;

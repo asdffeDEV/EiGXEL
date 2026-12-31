@@ -121,7 +121,7 @@
   "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
   "license": "OGA-BY 3.0",
   "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
-  "changes": "ตัดและรวมลำต้นกับยอดไม้"
+  "changes": "ตัด รวมลำต้นกับยอดไม้ และลดความสดของสี"
  },
  {
   "files": [
@@ -135,7 +135,7 @@
   "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "ตัดเฉพาะส่วนที่ใช้"
+  "changes": "ตัดเฉพาะส่วนที่ใช้ และลดความสดของสี"
  },
  {
   "files": [
@@ -159,7 +159,7 @@
   "url": "https://opengameart.org/content/lpc-castle-mega-pack",
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "ตัด ประกอบ เปลี่ยนสีหน้าต่าง และใช้หลังคาจาก LPC Base Assets"
+  "changes": "ตัด ประกอบ เปลี่ยนสีหน้าต่าง ลดความสดของสี และใช้หลังคาจาก LPC Base Assets"
  },
  {
   "files": [
@@ -178,7 +178,7 @@
   "url": "https://opengameart.org/content/lpc-grave-markers-remix",
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "ตัดเฉพาะแบบที่ใช้"
+  "changes": "ตัดเฉพาะแบบที่ใช้ และลดความสดของสี"
  },
  {
   "files": [
@@ -198,6 +198,39 @@
   "url": "https://opengameart.org/content/statues-fountains-collection",
   "license": "CC-BY-SA 3.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
-  "changes": "ไม่ได้แก้"
+  "changes": "ลดความสดของสี"
+ },
+ {
+  "files": [
+   "login.png"
+  ],
+  "pack": "ภาพหน้าล็อกอิน: LPC Base Assets, LPC Base Assets (castle), LPC Castle Mega-Pack, LPC Grave Markers Rework, Statues & Fountains Collection",
+  "authors": [
+   "ak-blanc",
+   "Barbara Rivera",
+   "bluecarrot16",
+   "Carlo Enrico Victoria (Nemisys)",
+   "Casper Nilsson",
+   "Clint Bellanger",
+   "Daniel Armstrong (HughSpectrum)",
+   "Daniel Cook",
+   "Evert",
+   "Hyptosis",
+   "Johann C",
+   "Jordan Irwin (AntumDeluge)",
+   "Lanea Zimmerman (Sharm)",
+   "mold",
+   "Rayane Félix (RayaneFLX)",
+   "theidiotmachine",
+   "Tuomo Untinen (Reemax)",
+   "Wolthera van Hövell tot Westerflier (TheraHedwig)",
+   "Xenodora",
+   "Zabin",
+   "Zachariah Husiar (Zabin)"
+  ],
+  "url": "https://opengameart.org/content/liberated-pixel-cup-lpc-base-assets-sprites-map-tiles",
+  "license": "CC-BY-SA 3.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/",
+  "changes": "ประกอบเป็นฉากและใส่แสง"
  }
 ]

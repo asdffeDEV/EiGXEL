@@ -1,6 +1,7 @@
 import { TICK_RATE, TILE, TOWN, type MoveInput } from "@mmo/shared";
 import * as Phaser from "phaser";
 import type { GameRoom } from "../net/connection.ts";
+import { Atmosphere } from "./Atmosphere.ts";
 import { Avatar, loadKnight } from "./Avatar.ts";
 import { cameraZoom } from "./camera.ts";
 import type { Keyboard } from "./keyboard.ts";
@@ -19,6 +20,7 @@ export class TownScene extends Phaser.Scene {
   private room: GameRoom | undefined;
   private predictor: Predictor | undefined;
   private view!: MapView;
+  private atmosphere!: Atmosphere;
   private readonly theme = themeOf(TOWN.theme);
   private readonly avatars = new Map<string, Avatar>();
   private accumulator = 0;
@@ -37,6 +39,7 @@ export class TownScene extends Phaser.Scene {
   create(): void {
     if (this.load.totalFailed > 0) return;
     this.view = new MapView(this, TOWN, this.theme);
+    this.atmosphere = new Atmosphere(this, TOWN, this.theme, matchMedia("(prefers-reduced-motion: reduce)").matches);
     const camera = this.cameras.main;
     camera.setBounds(0, 0, TOWN.width * TILE, TOWN.height * TILE).setRoundPixels(true);
     const fit = () => {
@@ -65,6 +68,10 @@ export class TownScene extends Phaser.Scene {
         }
       });
     });
+  }
+
+  setBrightness(value: number): void {
+    this.atmosphere.brightness = value;
   }
 
   /** ตำแหน่งตัวเองตามที่เซิร์ฟเวอร์ยืนยัน */
@@ -102,6 +109,7 @@ export class TownScene extends Phaser.Scene {
       if (mine) {
         this.cameras.main.centerOn(position.x, position.y);
         this.view.update(position);
+        this.atmosphere.update(now, position);
       }
     });
     for (const id of [...this.avatars.keys()]) if (!present.has(id)) this.removeAvatar(id);
