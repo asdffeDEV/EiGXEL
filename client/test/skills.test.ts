@@ -1,6 +1,6 @@
 import { DASH, SKILLS } from "@mmo/shared";
 import { expect, it } from "vitest";
-import { Skills } from "../src/game/skills.ts";
+import { Skills, skillAngle } from "../src/game/skills.ts";
 
 const me = { level: 10, mana: 95, dead: false };
 const [, DASH_SKILL] = SKILLS;
@@ -39,4 +39,29 @@ it("เซิร์ฟเวอร์ไม่ยืนยันการพุ�
   for (let i = 0; i < DASH.ticks; i++) skills.nextDash(me, 0);
   expect(skills.remaining(2, 500)).toBeGreaterThan(0);
   expect(skills.remaining(2, 1001)).toBe(0);
+});
+
+const still = { dx: 0, dy: 0 } as const;
+const [RIGHT, DOWN, LEFT, UP] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+
+it("ยืนเฉยๆ ใช้สกิลไปทางหน้าตัวละครทั้งสี่ทิศ", () => {
+  for (const slot of [1, 2] as const) {
+    for (const [facing, angle] of [["right", RIGHT], ["down", DOWN], ["left", LEFT], ["up", UP]] as const) {
+      expect(skillAngle(slot, still, undefined, facing)).toBeCloseTo(angle, 5);
+    }
+  }
+});
+
+it("เดินอยู่ใช้สกิลไปทางที่เดิน รวมถึงทิศเฉียง", () => {
+  for (const slot of [1, 2] as const) {
+    expect(skillAngle(slot, { dx: -1, dy: 0 }, undefined, "left")).toBeCloseTo(LEFT, 5);
+    expect(skillAngle(slot, { dx: 1, dy: 1 }, undefined, "right")).toBeCloseTo(Math.PI / 4, 5);
+  }
+});
+
+it("กำลังฟันอยู่ ฟันกว้างไปทางที่ฟัน ส่วนพุ่งชนไปทางที่เดินก่อนเพื่อให้พุ่งหนีได้", () => {
+  const swing = 0.7;
+  expect(skillAngle(1, { dx: -1, dy: 0 }, swing, "right")).toBe(swing);
+  expect(skillAngle(2, { dx: -1, dy: 0 }, swing, "right")).toBeCloseTo(LEFT, 5);
+  expect(skillAngle(2, still, swing, "right")).toBe(swing);
 });
