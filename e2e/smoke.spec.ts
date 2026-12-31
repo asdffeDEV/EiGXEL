@@ -137,17 +137,28 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
   await expect(page.getByText("กำลังโหลดภาพ")).toBeHidden();
 });
 
-/** เดินจนเงื่อนไขเป็นจริง */
-async function walk(page: Page, key: string, done: (p: Position) => boolean) {
-  await page.keyboard.down(key);
-  await expect.poll(async () => done((await position(page)) ?? { x: NaN, y: NaN }), { intervals: [50], timeout: 20_000 }).toBe(true);
-  await page.keyboard.up(key);
+/** เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู */
+async function walk(page: Page, key: "KeyW" | "KeyA", limit: number) {
+  await page.evaluate(([key, limit]) => new Promise<void>((resolve, reject) => {
+    const game = (window as unknown as { __game: { serverPosition(): Position | undefined } }).__game;
+    const press = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: key }));
+    const started = performance.now();
+    press("keydown");
+    const timer = setInterval(() => {
+      const at = game.serverPosition()?.[key === "KeyA" ? "x" : "y"] ?? Infinity;
+      const late = performance.now() - started > 20_000;
+      if (at >= limit && !late) return;
+      clearInterval(timer);
+      press("keyup");
+      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${at}`)); else resolve();
+    }, 20);
+  }), [key, limit] as const);
 }
 async function goToField(page: Page) {
-  await walk(page, "KeyA", (p) => p.x < 352);
-  await walk(page, "KeyW", (p) => p.y < 336);
-  await walk(page, "KeyA", (p) => p.x < 132);
-  await walk(page, "KeyW", (p) => p.y < 215);
+  await walk(page, "KeyA", 352);
+  await walk(page, "KeyW", 336);
+  await walk(page, "KeyA", 156);
+  await walk(page, "KeyW", 215);
   await page.keyboard.press("KeyE");
   await expect(page.locator(".hud strong")).toHaveText("ทุ่งรอบเมือง");
 }
