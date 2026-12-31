@@ -1,5 +1,8 @@
 import { TILE } from "../constants.ts";
+import type { MonsterKind } from "../combat/monsters.ts";
 import type { Vec } from "../movement.ts";
+
+export type ZoneId = "town" | "field";
 
 /** พื้นที่ชนของสิ่งของแต่ละชนิด หน่วยเป็นช่อง */
 export const FOOTPRINT = {
@@ -19,10 +22,15 @@ export type ObjectType = keyof typeof FOOTPRINT;
 export interface MapObject { type: ObjectType; x: number; y: number }
 /** x,y หน่วยเดียวกับตำแหน่งผู้เล่น */
 export interface MapLight { x: number; y: number; kind: "torch" | "window" }
-export interface MapGate { x: number; y: number; text: string }
+/** ไม่มี to = ยังปิดอยู่ */
+export interface MapGate { x: number; y: number; text: string; to?: { zone: ZoneId; x: number; y: number } }
+/** ยืนห่างประตูได้ไม่เกินนี้จึงใช้ได้ */
+export const GATE_RANGE = TILE * 2.5;
+/** x,y,w,h หน่วยเป็นช่อง */
+export interface SpawnArea { kind: MonsterKind; level: [from: number, to: number]; count: number; x: number; y: number; w: number; h: number }
 
 export interface GameMap {
-  id: string;
+  id: ZoneId;
   name: string;
   /** ชื่อธีมที่ไคลเอนต์ใช้เลือกภาพ เซิร์ฟเวอร์ไม่ใช้ */
   theme: string;
@@ -34,13 +42,16 @@ export interface GameMap {
   objects: MapObject[];
   lights: MapLight[];
   gates: MapGate[];
+  spawns: SpawnArea[];
+  /** วงที่มอนสเตอร์ไม่เข้า */
+  safe?: Vec & { radius: number };
   solid: boolean[];
   spawn: Vec;
 }
 
 const SOLID_GROUND = new Set(["~", "F"]);
 
-export function buildMap({ rows, ...def }: Omit<GameMap, "width" | "height" | "tiles" | "solid"> & { rows: string[] }): GameMap {
+export function buildMap({ rows, ...def }: Omit<GameMap, "width" | "height" | "tiles" | "solid" | "spawns"> & { rows: string[]; spawns?: SpawnArea[] }): GameMap {
   const width = rows[0]!.length, height = rows.length;
   if (rows.some((row) => row.length !== width)) throw new Error(`แผนที่ ${def.id}: แถวกว้างไม่เท่ากัน`);
   const tiles = rows.flatMap((row) => [...row]);
@@ -56,7 +67,7 @@ export function buildMap({ rows, ...def }: Omit<GameMap, "width" | "height" | "t
       }
     }
   }
-  return { ...def, width, height, tiles, solid: tiles.map((tile, i) => SOLID_GROUND.has(tile) || taken.has(i)) };
+  return { spawns: [], ...def, width, height, tiles, solid: tiles.map((tile, i) => SOLID_GROUND.has(tile) || taken.has(i)) };
 }
 
 /** แสงของคบเพลิงทุกอันในแผนที่ ลอยอยู่ที่เปลวไฟ */

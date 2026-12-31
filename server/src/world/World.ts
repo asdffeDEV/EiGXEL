@@ -1,0 +1,50 @@
+import { matchMaker } from "@colyseus/core";
+import { type ChatEvent, type ZoneId, isZoneId } from "@mmo/shared";
+import type { Services } from "../app.ts";
+import type { Seat, ZoneRoom } from "../rooms/ZoneRoom.ts";
+
+/** ทุกพื้นที่ที่เปิดอยู่ และผู้เล่นทั้งหมดในนั้น */
+export class World {
+  readonly rooms = new Map<ZoneId, ZoneRoom>();
+  private readonly opening = new Map<ZoneId, Promise<void>>();
+
+  constructor(readonly services: Services) {}
+
+  seats(): Seat[] {
+    return [...this.rooms.values()].flatMap((room) => [...room.seats.values()]);
+  }
+
+  onlineCount(): number {
+    return this.seats().filter((seat) => seat.player.online).length;
+  }
+
+  /** เอาบัญชีออกจากทุกพื้นที่ทันที รวมถึงตัวที่กำลังรอต่อเน็ตกลับ */
+  kickAccount(accountId: string, closeCode: number): void {
+    for (const room of this.rooms.values()) room.kickAccount(accountId, closeCode);
+  }
+
+  broadcastChat(event: ChatEvent): void {
+    for (const room of this.rooms.values()) room.broadcast("chat", event);
+  }
+
+  /** เปิดห้องของพื้นที่ถ้ายังไม่มี เรียกพร้อมกันได้ห้องเดียว */
+  async ensureZone(zone: ZoneId): Promise<void> {
+    if (this.rooms.has(zone)) return;
+    let opening = this.opening.get(zone);
+    if (!opening) {
+      opening = matchMaker.createRoom(zone, {}).then(() => {}).finally(() => this.opening.delete(zone));
+      this.opening.set(zone, opening);
+    }
+    await opening;
+  }
+
+  /** พื้นที่ที่ตัวละครอยู่ตามเซฟ พร้อมเปิดห้องให้ */
+  async enter(accountId: string): Promise<ZoneId> {
+    const zone = zoneOrTown(await this.services.saver.zoneOf(accountId));
+    await this.ensureZone(zone);
+    return zone;
+  }
+}
+
+/** เซฟจากรุ่นใหม่กว่าอาจอยู่ในพื้นที่ที่รุ่นนี้ไม่รู้จักหลัง Rollback */
+export const zoneOrTown = (zone: string): ZoneId => (isZoneId(zone) ? zone : "town");

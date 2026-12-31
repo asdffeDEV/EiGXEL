@@ -28,4 +28,16 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
       )`,
     ],
   },
+  {
+    id: 2,
+    // ทุกคอลัมน์มีค่าเริ่มต้น โค้ดรุ่นก่อนจึงยังทำงานได้หลัง Rollback
+    sql: [
+      `alter table characters
+        add column level integer not null default 1,
+        add column xp integer not null default 0,
+        add column hp real,
+        add column mana real,
+        add column save_token bigint not null default 0`,
+    ],
+  },
 ];

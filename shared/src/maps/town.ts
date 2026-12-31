@@ -71,7 +71,7 @@ export const TOWN = buildMap({
     ...objects.filter((o) => o.type === "house").map((o) => ({ x: (o.x + 2.5) * TILE, y: (o.y + 0.3) * TILE, kind: "window" as const })),
   ],
   gates: [
-    { x: 8 * TILE, y: 11.5 * TILE, text: "ประตูเมืองยังปิดอยู่ เสียงหอนดังมาจากทุ่งข้างนอก" },
+    { x: 8 * TILE, y: 11.5 * TILE, text: "กด E ออกไปทุ่งรอบเมือง", to: { zone: "field", x: 48 * TILE, y: 11 * TILE } },
     { x: 41.5 * TILE, y: 16.5 * TILE, text: "หอคอยยังถูกผนึก" },
   ],
   spawn: { x: 24 * TILE, y: 23.5 * TILE },

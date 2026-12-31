@@ -31,8 +31,7 @@ export function openSettings(root: HTMLElement, username: string, actions: {
       save.disabled = true;
       try {
         await api.changePassword(current.value, next.value);
-        form.reset();
-        user.value = username;
+        current.value = next.value = "";
         say("เปลี่ยนรหัสผ่านแล้ว", false);
       } catch (error) {
         say((error as Error).message, true);

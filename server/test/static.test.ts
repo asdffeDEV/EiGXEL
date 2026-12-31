@@ -16,7 +16,7 @@ it("เสิร์ฟหน้าเว็บโดยแคชเฉพาะ�
   await writeFile(join(dir, "assets", "main-abc.js"), "1");
   await writeFile(join(dir, "art", "town.png"), "1");
   const app = express();
-  configureExpress(app, { accounts: {} as Accounts, production: true, isReady: () => true, webDir: dir });
+  configureExpress(app, { accounts: {} as Accounts, production: true, isReady: () => true, enter: async () => "town", webDir: dir });
   const http = createServer(app).listen(0);
   await new Promise((r) => http.once("listening", r));
   const get = (path: string) => fetch(`http://127.0.0.1:${(http.address() as AddressInfo).port}${path}`);

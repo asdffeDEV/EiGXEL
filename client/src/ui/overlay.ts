@@ -6,6 +6,7 @@ export const WAKING = "กำลังปลุกโลก... อาจใช�
 const MESSAGES: Record<Exclude<Status, "online">, { text: string; button?: string }> = {
   connecting: { text: "กำลังเข้าสู่โลก..." },
   reconnecting: { text: "การเชื่อมต่อหลุด กำลังต่อใหม่..." },
+  travelling: { text: "กำลังเดินทาง..." },
   replaced: { text: "บัญชีนี้ถูกเปิดจากที่อื่น หรือรหัสผ่านถูกรีเซ็ต", button: "เล่นที่นี่" },
   idle: { text: "คุณพักไปนาน โลกเลยพักด้วย", button: "กลับเข้าเกม" },
   banned: { text: "บัญชีนี้ถูกระงับ" },

@@ -1,4 +1,6 @@
+import { DASH } from "./combat/skills.ts";
 import { HITBOX, TICK_RATE, TILE, WALK_SPEED } from "./constants.ts";
+import type { MoveInput } from "./protocol.ts";
 
 export type Vec = { x: number; y: number };
 
@@ -20,13 +22,35 @@ export function isBlocked(map: Grid, x: number, y: number): boolean {
   return false;
 }
 
-/** เดินหนึ่ง tick แยกแกน x/y เพื่อให้ไถลตามกำแพงได้ ใช้ทั้งเซิร์ฟเวอร์และไคลเอนต์ */
+/** ขยับแยกแกน x/y เพื่อให้ไถลตามกำแพงได้ */
+export function slide(blocked: (x: number, y: number) => boolean, pos: Vec, vx: number, vy: number): Vec {
+  const next = { x: pos.x, y: pos.y };
+  if (vx !== 0 && !blocked(next.x + vx, next.y)) next.x += vx;
+  if (vy !== 0 && !blocked(next.x, next.y + vy)) next.y += vy;
+  return next;
+}
+
+/** เดินหนึ่ง tick ใช้ทั้งเซิร์ฟเวอร์และไคลเอนต์ */
 export function stepMove(map: Grid, pos: Vec, dx: number, dy: number): Vec {
   const length = Math.hypot(dx, dy);
   if (length === 0) return { x: pos.x, y: pos.y };
   const step = WALK_SPEED / TICK_RATE / length;
-  const next = { x: pos.x, y: pos.y };
-  if (!isBlocked(map, next.x + dx * step, next.y)) next.x += dx * step;
-  if (!isBlocked(map, next.x, next.y + dy * step)) next.y += dy * step;
+  return slide((x, y) => isBlocked(map, x, y), pos, dx * step, dy * step);
+}
+
+const DASH_SUBSTEPS = 4;
+
+/** หนึ่งก้าวของผู้เล่น พุ่งทีละช่วงสั้นๆ เพื่อไม่ให้ข้ามกำแพงบาง */
+export function stepInput(map: Grid, pos: Vec, { dx, dy, dash }: Pick<MoveInput, "dx" | "dy" | "dash">): Vec {
+  if (dash === undefined) return stepMove(map, pos, dx, dy);
+  const step = DASH.step / DASH_SUBSTEPS;
+  let next = pos;
+  for (let i = 0; i < DASH_SUBSTEPS; i++) next = slide((x, y) => isBlocked(map, x, y), next, Math.cos(dash) * step, Math.sin(dash) * step);
   return next;
+}
+
+/** ทิศของภาพจากมุมหรือเวกเตอร์ */
+export function facingOf(dx: number, dy: number): "up" | "down" | "left" | "right" {
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? "right" : "left";
+  return dy > 0 ? "down" : "up";
 }

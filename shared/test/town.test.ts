@@ -78,7 +78,7 @@ describe("TOWN", () => {
 });
 
 describe("buildMap", () => {
-  const def = { id: "x", name: "x", theme: "x", rows: ["....", "....", "...."], objects: [], lights: [], gates: [], spawn: { x: 0, y: 0 } };
+  const def = { id: "town" as const, name: "x", theme: "x", rows: ["....", "....", "...."], objects: [], lights: [], gates: [], spawn: { x: 0, y: 0 } };
   it("ปฏิเสธของที่ทับกัน อยู่นอกแผนที่ หรือแถวไม่เท่ากัน", () => {
     expect(() => buildMap({ ...def, objects: [{ type: "fountain", x: 0, y: 1 }, { type: "barrel", x: 1, y: 0 }] })).toThrow("ทับ");
     expect(() => buildMap({ ...def, objects: [{ type: "fountain", x: 3, y: 1 }] })).toThrow("นอกแผนที่");

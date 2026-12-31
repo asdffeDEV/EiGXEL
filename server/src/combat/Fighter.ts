@@ -1,0 +1,132 @@
+import {
+  BASIC_ATTACK, DASH, GUARD, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, type SkillInput, type SkillSlot,
+  type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, playerStats, stepInput,
+} from "@mmo/shared";
+
+export interface FighterInit {
+  id: string; accountId: string; x: number; y: number; level: number; xp: number; hp: number | null; mana: number | null;
+}
+
+/** ผู้เล่นหนึ่งคนในมุมมองของระบบต่อสู้ */
+export class Fighter {
+  readonly id: string;
+  readonly accountId: string;
+  x: number;
+  y: number;
+  level: number;
+  xp: number;
+  hp: number;
+  mana: number;
+  stats: Stats;
+  angle = Math.PI / 2;
+  attacking = false;
+  online = true;
+  dead = false;
+  /** ตีโดนหรือโดนตีครั้งล่าสุด */
+  lastCombatAt = 0;
+  /** กำลังตั้งรับ ลดดาเมจที่ได้รับ */
+  guarding = false;
+  facing: string = "down";
+  /** ท่าที่เริ่มใน tick นี้ */
+  casts: { slot: SkillSlot; angle: number }[] = [];
+  /** จุดที่พุ่งผ่านใน tick นี้ */
+  trail: Vec[] = [];
+  /** มอนสเตอร์ที่การพุ่งครั้งนี้โดนแล้ว */
+  readonly dashHit = new Set<string>();
+  private nextAttackAt = 0;
+  private readonly readyAt = [0, 0, 0];
+  private wanted: (SkillInput & { until: number }) | undefined;
+  private guardUntil = 0;
+  private dash = { left: 0, angle: 0 };
+
+  constructor({ id, accountId, x, y, level, xp, hp, mana }: FighterInit) {
+    [this.id, this.accountId, this.x, this.y, this.level, this.xp] = [id, accountId, x, y, level, xp];
+    this.stats = playerStats(level);
+    this.hp = hp !== null && hp > 0 ? Math.min(hp, this.stats.hp) : this.stats.hp;
+    this.mana = mana !== null ? Math.min(Math.max(mana, 0), this.stats.mana) : this.stats.mana;
+  }
+
+  /** ก้าวหนึ่งก้าวตามที่ไคลเอนต์ขอ พุ่งไม่ได้ก็เดินธรรมดา */
+  step(map: Grid, { dx, dy, dash }: Pick<MoveInput, "dx" | "dy" | "dash">, now: number): void {
+    if (this.dead) return;
+    if (dash === undefined) this.dash.left = 0;
+    else if (this.dash.left === 0 && this.pay(2, now)) {
+      this.dash = { left: DASH.ticks, angle: dash };
+      this.dashHit.clear();
+      this.casts.push({ slot: 2, angle: dash });
+    }
+    const dashing = this.dash.left > 0;
+    Object.assign(this, stepInput(map, this, dashing ? { dx, dy, dash: this.dash.angle } : { dx, dy }));
+    if (dashing) {
+      this.dash.left--;
+      this.trail.push({ x: this.x, y: this.y });
+      this.facing = facingOf(Math.cos(this.dash.angle), Math.sin(this.dash.angle));
+    } else if (dx !== 0) this.facing = dx > 0 ? "right" : "left";
+    else if (dy !== 0) this.facing = dy > 0 ? "down" : "up";
+  }
+
+  /** กดก่อนพร้อมได้เล็กน้อย ใช้จริงใน update */
+  castSkill(slot: SkillInput["slot"], angle: number, now: number): void {
+    this.wanted = { slot, angle, until: now + SKILL_BUFFER_MS };
+  }
+
+  /** เรียกครั้งเดียวต่อ tick ก่อนคิดดาเมจ */
+  update(now: number): void {
+    if (this.dead) return;
+    if (this.wanted && now > this.wanted.until) this.wanted = undefined;
+    if (this.wanted && this.pay(this.wanted.slot, now)) {
+      const { slot, angle } = this.wanted;
+      this.wanted = undefined;
+      this.casts.push({ slot, angle });
+      if (slot === 3) this.guardUntil = now + GUARD.ms;
+    }
+    this.guarding = now < this.guardUntil;
+    if (this.attacking) this.facing = facingOf(Math.cos(this.angle), Math.sin(this.angle));
+    this.regenerate(now);
+  }
+
+  /** ตรวจเลเวล คูลดาวน์ และมานา ผ่านแล้วจึงหักทั้งหมดพร้อมกัน */
+  private pay(slot: SkillSlot, now: number): boolean {
+    const skill = SKILLS[slot - 1]!;
+    if (!this.online || this.level < skill.level || this.mana < skill.mana || now < this.readyAt[slot - 1]!) return false;
+    this.mana -= skill.mana;
+    this.readyAt[slot - 1] = now + cooldownMs(skill.cooldownMs, this.stats.haste);
+    return true;
+  }
+
+  /** ฟันได้ใน tick นี้หรือไม่ ถ้าได้จะเริ่มนับรอบถัดไป คืนตัวคูณดาเมจ */
+  takeSwing(now: number): number | undefined {
+    if (!this.attacking || this.dead || !this.online || now < this.nextAttackAt) return undefined;
+    const { ms, bonus } = attackIntervalMs(BASIC_ATTACK.intervalMs, this.stats.attackSpeed);
+    this.nextAttackAt = now + ms;
+    return BASIC_ATTACK.multiplier * (1 + bonus);
+  }
+
+  /** คืน true เมื่อตายจากครั้งนี้ */
+  hurt(amount: number, now: number): boolean {
+    this.lastCombatAt = now;
+    if (this.dead) return false;
+    this.hp = Math.max(0, this.hp - amount);
+    if (this.hp > 0) return false;
+    this.dead = true;
+    this.attacking = this.guarding = false;
+    return true;
+  }
+
+  /** คืน true เมื่ออัปเลเวล */
+  gainXp(amount: number): boolean {
+    const { level, xp, levelsGained } = addXp(this, amount);
+    this.level = level;
+    this.xp = xp;
+    if (levelsGained === 0) return false;
+    this.stats = playerStats(level);
+    if (!this.dead) this.hp = this.stats.hp;
+    this.mana = this.stats.mana;
+    return true;
+  }
+
+  private regenerate(now: number): void {
+    this.mana = Math.min(this.stats.mana, this.mana + MANA_REGEN_PER_SECOND / TICK_RATE);
+    if (now - this.lastCombatAt > REST.afterMs) this.hp = Math.min(this.stats.hp, this.hp + (this.stats.hp * REST.hpPerSecond) / TICK_RATE);
+  }
+}

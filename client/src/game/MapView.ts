@@ -1,4 +1,4 @@
-import { FOOTPRINT, type GameMap, TILE } from "@mmo/shared";
+import { FOOTPRINT, GATE_RANGE, type GameMap, TILE } from "@mmo/shared";
 import type * as Phaser from "phaser";
 import { groundPlan, noise } from "./terrain.ts";
 import type { Theme } from "./themes/types.ts";
@@ -9,7 +9,6 @@ export const ART_SCALE = TILE / ART_TILE;
 export const FONT = "Noto Sans Thai, Leelawadee UI, Thonburi, Tahoma, sans-serif";
 /** ข้อความในฉากต้องอยู่เหนือชั้นแสง */
 export const TEXT_DEPTH = 100_000;
-const GATE_RANGE = TILE * 2.5;
 
 export function loadTheme(scene: Phaser.Scene, theme: Theme): void {
   for (const url of new Set([theme.base, ...Object.values(theme.ground).map((g) => g.url)])) scene.load.image(url, url);
@@ -20,6 +19,7 @@ export function loadTheme(scene: Phaser.Scene, theme: Theme): void {
 
 /** วาดพื้น สิ่งของ และข้อความประตูของแผนที่หนึ่งแห่ง */
 export class MapView {
+  private readonly parts: Phaser.GameObjects.GameObject[] = [];
   private readonly tall: Phaser.GameObjects.Sprite[] = [];
   private readonly gates: { x: number; y: number; label: Phaser.GameObjects.Text }[] = [];
 
@@ -32,6 +32,7 @@ export class MapView {
         padding: { x: 5, y: 3 }, wordWrap: { width: 130 },
       }).setOrigin(0.5, 1).setDepth(TEXT_DEPTH + 1).setVisible(false);
       this.gates.push({ x, y, label });
+      this.parts.push(label);
     }
   }
 
@@ -50,10 +51,16 @@ export class MapView {
     for (const { x, y, label } of this.gates) label.setVisible(Math.hypot(player.x - x, player.y - y) < GATE_RANGE);
   }
 
+  destroy(): void {
+    for (const part of this.parts) part.destroy();
+    this.scene.textures.remove(this.groundKey());
+  }
+
+  private groundKey(): string { return `ground:${this.map.id}`; }
+
   /** อบพื้นทั้งแผนที่เป็นภาพเดียว จึงวาดแค่ครั้งเดียวต่อเฟรม */
   private drawGround(): void {
-    const key = `ground:${this.map.id}`;
-    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+    const key = this.groundKey();
     const canvas = this.scene.textures.createCanvas(key, this.map.width * ART_TILE, this.map.height * ART_TILE)!;
     for (const { url, frame, columns, x, y } of groundPlan(this.map, this.theme)) {
       const source = this.scene.textures.get(url).getSourceImage() as HTMLImageElement;
@@ -61,7 +68,7 @@ export class MapView {
         x * ART_TILE, y * ART_TILE, ART_TILE, ART_TILE);
     }
     canvas.refresh();
-    this.scene.add.image(0, 0, key).setOrigin(0).setScale(ART_SCALE).setDepth(-2);
+    this.parts.push(this.scene.add.image(0, 0, key).setOrigin(0).setScale(ART_SCALE).setDepth(-2));
   }
 
   private drawObjects(): void {
@@ -71,6 +78,7 @@ export class MapView {
       const sprite = this.scene.add.sprite((x + FOOTPRINT[type].w / 2) * TILE, bottom + art.foot * ART_SCALE, art.url)
         // ตัวละครที่ยืนต่ำกว่าขอบล่างของของชิ้นนั้นจึงบังอยู่ด้านหน้า
         .setOrigin(0.5, 1).setScale(ART_SCALE).setDepth(bottom - 1);
+      this.parts.push(sprite);
       if (art.fps) {
         const key = `${art.url}:play`;
         if (!this.scene.anims.exists(key)) {

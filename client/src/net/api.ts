@@ -1,3 +1,5 @@
+import type { ZoneId } from "@mmo/shared";
+
 export type Me = { username: string; isAdmin: boolean };
 
 const OFFLINE = "ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง";
@@ -19,7 +21,7 @@ async function call(path: string, body?: unknown): Promise<Response> {
 async function ok(response: Response): Promise<Response> {
   if (response.ok) return response;
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  throw new Error(body?.error ?? OFFLINE);
+  throw Object.assign(new Error(body?.error ?? OFFLINE), { code: response.status });
 }
 
 export const api = {
@@ -27,6 +29,8 @@ export const api = {
     const response = await call("me");
     return response.status === 401 ? null : (await ok(response)).json();
   },
+  /** พื้นที่ที่ตัวละครอยู่ เซิร์ฟเวอร์เปิดห้องรอไว้ให้แล้ว */
+  enter: async (): Promise<ZoneId> => ((await (await ok(await call("enter", {}))).json()) as { zone: ZoneId }).zone,
   login: async (username: string, password: string): Promise<Me> => (await ok(await call("login", { username, password }))).json(),
   register: async (username: string, password: string): Promise<Me> => (await ok(await call("register", { username, password }))).json(),
   logout: async (): Promise<void> => void (await ok(await call("logout", {}))),

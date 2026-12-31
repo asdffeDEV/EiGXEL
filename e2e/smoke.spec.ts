@@ -2,7 +2,12 @@ import { type Browser, type Page, expect, test } from "@playwright/test";
 
 type Position = { x: number; y: number };
 const position = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __game?: { serverPosition(): Position | undefined } }).__game?.serverPosition());
+  page.evaluate(() => (window as unknown as { __game?: { serverPosition(): Position | undefined } }).__game?.serverPosition())
+    .catch((error: Error) => {
+      // เกมโหลดหน้าใหม่เองได้ ถ้าถามตรงจังหวะนั้นถือว่ายังไม่พร้อม
+      if (error.message.includes("Execution context was destroyed")) return undefined;
+      throw error;
+    });
 
 // ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
@@ -135,4 +140,105 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
   release();
   await expect.poll(() => position(page)).toBeTruthy();
   await expect(page.getByText("กำลังโหลดภาพ")).toBeHidden();
+});
+
+/** เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู */
+async function walk(page: Page, key: "KeyW" | "KeyA", limit: number) {
+  await page.evaluate(([key, limit]) => new Promise<void>((resolve, reject) => {
+    const game = (window as unknown as { __game: { serverPosition(): Position | undefined } }).__game;
+    const press = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: key }));
+    const started = performance.now();
+    press("keydown");
+    const timer = setInterval(() => {
+      const at = game.serverPosition()?.[key === "KeyA" ? "x" : "y"] ?? Infinity;
+      const late = performance.now() - started > 20_000;
+      if (at >= limit && !late) return;
+      clearInterval(timer);
+      press("keyup");
+      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${at}`)); else resolve();
+    }, 20);
+  }), [key, limit] as const);
+}
+async function goToField(page: Page) {
+  await walk(page, "KeyA", 352);
+  await walk(page, "KeyW", 336);
+  await walk(page, "KeyA", 156);
+  await walk(page, "KeyW", 215);
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".hud strong")).toHaveText("ทุ่งรอบเมือง");
+}
+
+test("กด E ที่ประตูไปทุ่ง รีเฟรชแล้วยังอยู่ทุ่ง และกลับเมืองได้", async ({ browser }) => {
+  const page = await enter(browser, "ranger");
+  await goToField(page);
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.reload();
+  await expect(page.locator(".hud strong")).toHaveText("ทุ่งรอบเมือง");
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.keyboard.press("KeyE");
+  await expect(page.locator(".hud strong")).toHaveText("เมืองปราสาทหมอก");
+  await expect.poll(() => position(page)).toBeTruthy();
+});
+
+type Fight = { me: { x: number; y: number; xp: number; level: number; hp: number }; monsters: { x: number; y: number; kind: string; hp: number }[] };
+const fight = (page: Page) => page.evaluate(() => {
+  const { room } = (window as unknown as { __game: { room: { sessionId: string; state: any } } }).__game;
+  const { x, y, xp, level, hp } = room.state.players.get(room.sessionId);
+  return { me: { x, y, xp, level, hp }, monsters: [...room.state.monsters.values()].map((m: any) => ({ x: m.x, y: m.y, kind: m.kind, hp: m.hp })) } as Fight;
+});
+/** เดินเข้าหาสไลม์ที่ใกล้ที่สุดแล้วชี้เมาส์ไปที่มัน คืน true เมื่ออยู่ในระยะฟัน */
+async function approachSlime(page: Page, stuck: { x: number; y: number; turns: number }): Promise<boolean> {
+  const { me, monsters } = await fight(page);
+  const near = monsters.filter((m) => m.kind === "slime").sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0]!;
+  const [dx, dy] = [near.x - me.x, near.y - me.y];
+  const away = Math.hypot(dx, dy);
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2 + (dx / away) * 100, height / 2 - 32 + (dy / away) * 100);
+  // ติดต้นไม้ก็เบี่ยงออกข้าง
+  stuck.turns = Math.hypot(me.x - stuck.x, me.y - stuck.y) < 1 ? stuck.turns + 1 : Math.max(0, stuck.turns - 1);
+  [stuck.x, stuck.y] = [me.x, me.y];
+  const [gx, gy] = stuck.turns > 3 ? [dy, -dx] : [dx, dy];
+  const keys = away < 20 ? [] : [gx > 6 ? "KeyD" : gx < -6 ? "KeyA" : "", gy > 6 ? "KeyS" : gy < -6 ? "KeyW" : ""].filter(Boolean);
+  for (const key of keys) await page.keyboard.down(key);
+  await page.waitForTimeout(80);
+  for (const key of keys) await page.keyboard.up(key);
+  return away < 26;
+}
+
+test("ออกทุ่ง ฟันสไลม์จนตาย ได้ EXP รีเฟรชแล้ว EXP ยังอยู่ และเปิดแชตแล้วหยุดฟัน", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const page = await enter(browser, "slayer");
+  await goToField(page);
+  await expect.poll(async () => (await fight(page)).monsters.length).toBeGreaterThan(20);
+  const xpBar = page.getByRole("meter", { name: "EXP" });
+  await expect(xpBar).toHaveText("EXP 0 / 60");
+
+  const attacking = () => page.evaluate(() => (window as unknown as { __game: { sentAim: { attacking: boolean } } }).__game.sentAim.attacking);
+  const stuck = { x: 0, y: 0, turns: 0 };
+  await expect.poll(() => approachSlime(page, stuck), { intervals: [0], timeout: 40_000 }).toBe(true);
+  await page.mouse.down();
+  await expect.poll(attacking).toBe(true);
+  await page.keyboard.press("Enter");
+  await expect.poll(attacking).toBe(false);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+
+  // แท็บที่ซ่อนอยู่ไม่มีเฟรมใหม่ คำสั่งหยุดฟันต้องออกไปโดยไม่พึ่งการวาดภาพ
+  await page.mouse.down();
+  await expect.poll(attacking).toBe(true);
+  await page.evaluate(() => {
+    (window as unknown as { __game: { game: { loop: { sleep(): void } } } }).__game.game.loop.sleep();
+    window.dispatchEvent(new Event("blur"));
+  });
+  expect(await attacking()).toBe(false);
+  await page.evaluate(() => (window as unknown as { __game: { game: { loop: { wake(): void } } } }).__game.game.loop.wake());
+  await page.mouse.up();
+
+  await page.mouse.down();
+  await expect.poll(async () => { await approachSlime(page, stuck); return (await fight(page)).me.xp; }, { intervals: [0], timeout: 40_000 }).toBeGreaterThan(0);
+  await page.mouse.up();
+  const text = await xpBar.textContent();
+  expect(text).not.toBe("EXP 0 / 60");
+  await page.reload();
+  await expect(xpBar).toHaveText(/EXP [1-9]/);
 });

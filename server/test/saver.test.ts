@@ -4,14 +4,22 @@ import { CharacterSaver } from "../src/characters/saver.ts";
 import { Accounts } from "../src/auth/accounts.ts";
 import { useTestDb } from "./testDb.ts";
 
-const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0 });
+const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null });
+
+/** ต้องโหลดก่อนจึงมีสิทธิ์เซฟ */
+async function loaded(repo: ReturnType<typeof fakeRepo>) {
+  const saver = new CharacterSaver(repo);
+  await saver.load("1");
+  return saver;
+}
 
 function fakeRepo() {
   const saved: number[] = [];
   return {
     saved,
-    load: vi.fn(async () => at(saved.at(-1) ?? 0)),
-    save: vi.fn(async (c: CharacterData) => { saved.push(c.x); }),
+    peekZone: vi.fn(async () => "town"),
+    claim: vi.fn(async () => ({ data: at(saved.at(-1) ?? 0), token: "1" })),
+    save: vi.fn(async (c: CharacterData, _token: string) => { saved.push(c.x); return true; }),
   };
 }
 
@@ -29,7 +37,7 @@ it("ไม่มีการเปลี่ยนแปลงก็ไม่เ�
 
 it("เซฟล้มเหลวแล้วค่าล่าสุดยังอยู่ และรอบถัดไปสำเร็จ", async () => {
   const repo = fakeRepo();
-  const saver = new CharacterSaver(repo);
+  const saver = await loaded(repo);
   vi.spyOn(console, "error").mockImplementation(() => {});
   repo.save.mockRejectedValueOnce(new Error("ฐานข้อมูลหลับ"));
   saver.update(at(7));
@@ -41,9 +49,9 @@ it("เซฟล้มเหลวแล้วค่าล่าสุดยั�
 
 it("เปลี่ยนระหว่างกำลังเซฟ ค่าใหม่ไม่หายและถูกเซฟทีหลัง", async () => {
   const repo = fakeRepo();
-  const saver = new CharacterSaver(repo);
+  const saver = await loaded(repo);
   let finish!: () => void;
-  repo.save.mockImplementationOnce(async (c) => { await new Promise<void>((r) => { finish = r; }); repo.saved.push(c.x); });
+  repo.save.mockImplementationOnce(async (c) => { await new Promise<void>((r) => { finish = r; }); repo.saved.push(c.x); return true; });
   saver.update(at(1));
   const first = saver.flush("1");
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
@@ -56,7 +64,7 @@ it("เปลี่ยนระหว่างกำลังเซฟ ค่า
 
 it("update คัดลอกค่า การแก้ของเดิมทีหลังไม่มีผล", async () => {
   const repo = fakeRepo();
-  const saver = new CharacterSaver(repo);
+  const saver = await loaded(repo);
   const data = at(3);
   saver.update(data);
   data.x = 99;
@@ -64,11 +72,63 @@ it("update คัดลอกค่า การแก้ของเดิม�
   expect(repo.saved).toEqual([3]);
 });
 
+it("ออกแล้วเข้าใหม่ระหว่างที่เซฟยังไม่สำเร็จ ได้ข้อมูลล่าสุด ไม่ยึดสิทธิ์ใหม่ และเซฟต่อได้", async () => {
+  const repo = fakeRepo();
+  const saver = await loaded(repo);
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  repo.save.mockRejectedValueOnce(new Error("ฐานข้อมูลหลับ"));
+  saver.update({ ...at(7), level: 4 });
+  await saver.flush("1");
+  expect(await saver.load("1")).toMatchObject({ x: 7, level: 4 });
+  expect(repo.claim).toHaveBeenCalledTimes(1);
+  expect(await saver.flush("1")).toBe(true);
+  expect(repo.saved).toEqual([7]);
+});
+
+it("รู้พื้นที่จากข้อมูลที่ยังไม่ถึงฐานข้อมูลก่อน", async () => {
+  const repo = fakeRepo();
+  const saver = await loaded(repo);
+  expect(await saver.zoneOf("1")).toBe("town");
+  saver.update({ ...at(1), zone: "field" });
+  expect(await saver.zoneOf("1")).toBe("field");
+});
+
 const t = useTestDb();
+const signUp = async () => (await new Accounts(t.db).register("nari", "password1")).user.accountId;
+const repoSaver = () => {
+  const saver = new CharacterSaver(new PgCharacterRepo(t.db));
+  const lost = vi.fn();
+  saver.onLost(lost);
+  return { saver, lost };
+};
+
 it("เซฟลงฐานข้อมูลแล้วโหลดกลับได้เท่าเดิม", async () => {
-  const { user } = await new Accounts(t.db).register("nari", "password1");
+  const accountId = await signUp();
   const repo = new PgCharacterRepo(t.db);
-  await repo.save({ accountId: user.accountId, zone: "town", x: 123.5, y: 44.25 });
-  expect(await repo.load(user.accountId)).toEqual({ accountId: user.accountId, zone: "town", x: 123.5, y: 44.25 });
-  await expect(repo.load("999")).rejects.toThrow();
+  const { data, token } = await repo.claim(accountId);
+  expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null });
+  const next = { accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12 };
+  expect(await repo.save(next, token)).toBe(true);
+  expect((await repo.claim(accountId)).data).toEqual(next);
+  expect(await repo.peekZone(accountId)).toBe("field");
+  await expect(repo.claim("999")).rejects.toThrow();
+  await expect(repo.peekZone("999")).rejects.toThrow();
+});
+
+it("เซิร์ฟเวอร์เก่าเซฟหลังเซิร์ฟเวอร์ใหม่โหลดแล้ว: ถูกปฏิเสธและเลเวลใหม่ยังอยู่", async () => {
+  const accountId = await signUp();
+  const [old, fresh] = [repoSaver(), repoSaver()];
+  const character = await old.saver.load(accountId);
+  await fresh.saver.load(accountId);
+  fresh.saver.update({ ...character, level: 5 });
+  expect(await fresh.saver.flush(accountId)).toBe(true);
+  old.saver.update({ ...character, level: 4 });
+  expect(await old.saver.flush(accountId)).toBe(true);
+  expect(old.lost.mock.calls).toEqual([[accountId]]);
+  // หมดสิทธิ์แล้ว ข้อมูลที่ยังส่งมาต้องไม่ถูกเก็บหรือลองใหม่
+  old.saver.update({ ...character, level: 4 });
+  expect(await old.saver.flushAll()).toBe(true);
+  expect(old.lost).toHaveBeenCalledTimes(1);
+  expect(fresh.lost).not.toHaveBeenCalled();
+  expect((await fresh.saver.load(accountId)).level).toBe(5);
 });

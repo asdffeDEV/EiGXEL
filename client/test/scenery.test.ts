@@ -44,7 +44,7 @@ describe("ธีม", () => {
   });
 
   it("แผนที่เดียวกันเปลี่ยนหน้าตาได้ด้วยธีมอื่น", () => {
-    const map = buildMap({ id: "x", name: "x", theme: "snow", rows: [".ss.", ".ss."], objects: [], lights: [], gates: [], spawn: { x: 0, y: 0 } });
+    const map = buildMap({ id: "town", name: "x", theme: "snow", rows: [".ss.", ".ss."], objects: [], lights: [], gates: [], spawn: { x: 0, y: 0 } });
     const snow: Theme = { ...theme, id: "snow", base: "/art/snow.png", ground: { s: { url: "/art/ice.png", edged: false, joins: "s" } } };
     const plan = groundPlan(map, snow);
     expect(plan.filter((d) => d.url === "/art/snow.png")).toHaveLength(8);

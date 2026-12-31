@@ -53,24 +53,34 @@ def credit(files, pack, authors, url, license, changes):
 rows = {r[0].strip(): r for r in csv.reader(io.StringIO(fetch(ULPC + "CREDITS.csv").decode("utf-8")))}
 
 
+POSES = {"walk": 0, "idle": 256, "slash": 512, "hurt": 768}
+
+
+def ulpc(key, listed=None):
+    """listed คือชื่อใน CREDITS.csv เมื่อไม่ตรงกับชื่อไฟล์"""
+    if "OGA-BY 3.0" not in rows[listed or key][3]:
+        raise SystemExit(f"{key} ไม่มีสัญญา OGA-BY 3.0")
+    return image(fetch(ULPC + "spritesheets/" + key))
+
+
+def ulpc_authors(keys):
+    return sorted({a.strip() for key in keys for a in rows[key][2].split(",")} - {""}, key=str.lower)
+
+
 def layer(part):
-    """แผ่น 9x8 ช่อง: แถว 0-3 เดิน, แถว 4-7 ยืน"""
-    sheet = Image.new("RGBA", (576, 512))
-    for name, y in (("walk", 0), ("idle", 256)):
-        key = f"{part}/{name}.png"
-        if "OGA-BY 3.0" not in rows[key][3]:
-            raise SystemExit(f"{key} ไม่มีสัญญา OGA-BY 3.0")
-        sheet.alpha_composite(image(fetch(ULPC + "spritesheets/" + key)), (0, y))
+    """แผ่น 9x13 ช่อง: แถว 0-3 เดิน, 4-7 ยืน, 8-11 ฟัน, 12 ล้ม"""
+    sheet = Image.new("RGBA", (576, 832))
+    for name, y in POSES.items():
+        sheet.alpha_composite(ulpc(f"{part}/{name}.png"), (0, y))
     return sheet
 
 
 def knight(name, parts, finish=lambda sheet: sheet, changes="รวมชั้นภาพเป็นแผ่นเดียว"):
-    sheet = Image.new("RGBA", (576, 512))
+    sheet = Image.new("RGBA", (576, 832))
     for part in parts:
         sheet.alpha_composite(layer(part))
-    authors = {a.strip() for p in parts for n in ("walk", "idle") for a in rows[f"{p}/{n}.png"][2].split(",")}
     credit([save(finish(sheet), f"knight/{name}.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(parts),
-           sorted(authors - {""}, key=str.lower), ULPC_REPO, "OGA-BY 3.0", changes)
+           ulpc_authors(f"{p}/{n}.png" for p in parts for n in POSES), ULPC_REPO, "OGA-BY 3.0", changes)
 
 
 def grey(sheet):
@@ -87,6 +97,62 @@ knight("cape-back", ["cape/tattered/bg"], grey, CAPE)
 knight("cape-front", ["cape/tattered/fg"], grey, CAPE)
 for i, helmet in enumerate(["barbuta/male", "greathelm/male", "sugarloaf/male", "armet/adult"]):
     knight(f"helmet-{i}", ["hat/helmet/" + helmet])
+
+# ดาบ: ท่าฟันใช้ช่อง 192 พิกเซล ตัวอยู่กลางช่อง ท่าเดินช่อง 64 พิกเซล แถว 4 คือล้ม
+SWORD = "weapon/sword/longsword/"
+sword_files = {"attack_slash/longsword.png": "attack_slash/slash_oversize.png", "attack_slash/behind/longsword.png": "attack_slash/behind/slash_oversize.png",
+               "walk/longsword.png": "walk.png", "universal_behind/walk/longsword.png": "universal_behind/walk.png", "hurt/longsword.png": "hurt.png"}
+slash_front, slash_back, walk_front, walk_back, fallen = (ulpc(SWORD + file, SWORD + listed) for file, listed in sword_files.items())
+carried = Image.new("RGBA", (576, 320))
+carried.alpha_composite(walk_front)
+carried.alpha_composite(fallen, (0, 256))
+credit([save(slash_front, "knight/sword-slash-front.png"), save(slash_back, "knight/sword-slash-back.png"),
+        save(carried, "knight/sword-walk-front.png"), save(walk_back, "knight/sword-walk-back.png")],
+       "Universal LPC Spritesheet Character Generator: weapon/sword/longsword", ulpc_authors(SWORD + listed for listed in sword_files.values()), ULPC_REPO, "OGA-BY 3.0", "รวมท่าเดินกับท่าล้ม")
+
+# ---------- มอนสเตอร์ ----------
+# ทุกแผ่นช่องละ 64 พิกเซล 8 คอลัมน์ แถว 0-3 เดิน, 4-7 โจมตี, 8-11 ตาย (ขึ้น ซ้าย ลง ขวา) เท้าอยู่แถว 61
+def creature(name, rows_of_boxes, source, foot_and_shift):
+    sheet = Image.new("RGBA", (512, 64 * len(rows_of_boxes)))
+    for row, boxes in enumerate(rows_of_boxes):
+        dx, dy = foot_and_shift(row)
+        for column, (x, y, w, h) in enumerate(boxes):
+            cell = Image.new("RGBA", (64, 64))
+            cell.paste(source.crop((x, y, x + w, y + h)), (32 - w // 2 + dx, 64 - h + dy))
+            sheet.paste(cell, (column * 64, row * 64))
+    return save(sheet, name)
+
+
+def strip(x, y, w, h, columns):
+    return [(x + c * w, y, w, h) for c in columns]
+
+
+wolf = image(fetch(OGA + "wolfsheet4_0.png"))
+# คอลัมน์ 0 ของแถวเดินคือท่ายืน ที่เหลือคือวิ่ง
+wolf_rows = [
+    strip(160, 256, 32, 64, [0]) + strip(160, 192, 32, 64, range(5)),
+    strip(320, 288, 64, 32, [0]) + strip(320, 320, 64, 32, range(5)),
+    strip(0, 256, 32, 64, [0]) + strip(0, 192, 32, 64, range(5)),
+    strip(320, 96, 64, 32, [0]) + strip(320, 128, 64, 32, range(5)),
+    strip(160, 256, 32, 64, range(5)), strip(320, 352, 64, 32, range(5)), strip(0, 256, 32, 64, range(5)), strip(320, 160, 64, 32, range(5)),
+    strip(160, 64, 32, 64, range(4)), strip(320, 192, 64, 32, range(4)), strip(0, 64, 32, 64, range(4)), strip(320, 0, 64, 32, range(4)),
+]
+credit([creature("monsters/wolf.png", wolf_rows, wolf, lambda row: (0, 0 if row % 4 == 0 else -2))], "LPC Wolf Animation",
+       ["Stephen Challener (Redshrike)", "William.Thompsonj"], "https://opengameart.org/content/lpc-wolf-animation", "OGA-BY 3.0", "จัดช่องภาพใหม่")
+
+goblin = image(fetch(OGA + "goblinsword_0.png"))
+GOBLIN_ROWS = [128, 192, 0, 64]
+goblin_rows = [strip(0, y, 64, 64, range(8)) for y in GOBLIN_ROWS] \
+    + [strip(-8 if y == 192 else 8 if y == 64 else 0, y, 64, 64, range(8, 11)) for y in GOBLIN_ROWS] + [strip(0, 256, 64, 64, range(1, 5))] * 4
+GOBLIN_SHIFT = [(0, -1), (-6, 4), (0, 6), (6, 5), (0, -1), (-14, 4), (0, 6), (2, 5)] + [(0, 0)] * 4
+credit([creature("monsters/goblin.png", goblin_rows, goblin, lambda row: GOBLIN_SHIFT[row])], "LPC Goblin",
+       ["Stephen Challener (Redshrike)", "William.Thompsonj"], "https://opengameart.org/content/lpc-goblin", "OGA-BY 3.0", "จัดช่องภาพใหม่")
+
+slime = image(zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc-monsters.zip"))).read("lpc-monsters/slime.png"))
+slime_rows = [strip(0, r * 64, 64, 64, range(4 if r % 2 else 3)) for r in range(4)] \
+    + [strip(0, r * 64, 64, 64, range(4, 8) if r % 2 else range(3, 6)) for r in range(4)]
+credit([creature("monsters-sa/slime.png", slime_rows, slime, lambda row: (0, 15))], "LPC Monsters", ["Charles Sanchez (CharlesGabriel)", "bagzie", "bluecarrot16"],
+       "https://opengameart.org/content/lpc-monsters", "CC-BY-SA 3.0", "จัดช่องภาพใหม่")
 
 # ---------- ฉาก: OGA-BY ----------
 base = zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc_base_assets.zip")))

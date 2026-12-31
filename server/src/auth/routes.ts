@@ -1,4 +1,4 @@
-import { SESSION_DAYS } from "@mmo/shared";
+import { SESSION_DAYS, type ZoneId } from "@mmo/shared";
 import { type Request, type Response, Router } from "express";
 import { z } from "zod";
 import { AuthError, type AuthErrorCode, type Accounts, type SessionUser } from "./accounts.ts";
@@ -32,7 +32,9 @@ export function sendError(res: Response, error: unknown): void {
   }
 }
 
-export function authRoutes({ accounts, production }: { accounts: Accounts; production: boolean }): Router {
+export function authRoutes({ accounts, production, enter }: {
+  accounts: Accounts; production: boolean; enter: (accountId: string) => Promise<ZoneId>;
+}): Router {
   const router = Router();
   const attempts = new RateLimiter(20, 15 * MINUTE);
   /** ไม่คืนโควตาแม้สำเร็จ เพราะการแฮชรหัสผ่านใช้ CPU มากจนเกมกระตุกได้ */
@@ -100,6 +102,16 @@ export function authRoutes({ accounts, production }: { accounts: Accounts; produ
       const user = await accounts.bySession(readSessionCookie(req.headers.cookie));
       if (!user) return void res.status(401).json({ error: "กรุณาเข้าสู่ระบบ" });
       res.json({ username: user.username, isAdmin: user.isAdmin });
+    } catch (error) {
+      sendError(res, error);
+    }
+  });
+
+  router.post("/enter", async (req, res) => {
+    try {
+      const user = await accounts.bySession(readSessionCookie(req.headers.cookie));
+      if (!user) return void res.status(401).json({ error: "กรุณาเข้าสู่ระบบ" });
+      res.json({ zone: await enter(user.accountId) });
     } catch (error) {
       sendError(res, error);
     }

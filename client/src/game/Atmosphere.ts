@@ -18,6 +18,7 @@ export class Atmosphere {
   private readonly lightMap: Phaser.GameObjects.RenderTexture | undefined;
   private readonly fog: Phaser.GameObjects.TileSprite;
   private readonly embers: Phaser.GameObjects.Particles.ParticleEmitter | undefined;
+  private readonly dark: Phaser.GameObjects.Rectangle | undefined;
   private nextEmber = 0;
 
   /** still = ผู้เล่นตั้งเครื่องให้ลดการเคลื่อนไหว */
@@ -29,7 +30,7 @@ export class Atmosphere {
       this.lightMap.texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
     } else {
       // Canvas ย้อมสีไฟไม่ได้ จึงใช้ความมืดคงที่
-      scene.add.rectangle(0, 0, width, height, 0x0b1020, 0.42).setOrigin(0).setDepth(LIGHT_DEPTH);
+      this.dark = scene.add.rectangle(0, 0, width, height, 0x0b1020, 0.42).setOrigin(0).setDepth(LIGHT_DEPTH);
     }
     this.fog = scene.add.tileSprite(0, 0, width, height, "fog").setOrigin(0).setDepth(LIGHT_DEPTH + 1)
       .setTint(theme.fog.color).setAlpha(theme.fog.alpha);
@@ -51,6 +52,10 @@ export class Atmosphere {
       const torch = torches[Math.floor(Math.random() * torches.length)];
       if (torch) this.embers.emitParticleAt(torch.x + Math.random() * 6 - 3, torch.y - 4, 1);
     }
+  }
+
+  destroy(): void {
+    for (const part of [this.lightMap, this.dark, this.fog, this.embers]) part?.destroy();
   }
 
   private drawLight(now: number, player: { x: number; y: number }, left: number, top: number, w: number, h: number, unit: number): void {
