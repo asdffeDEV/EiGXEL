@@ -40,4 +40,14 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
         add column save_token bigint not null default 0`,
     ],
   },
+  {
+    id: 3,
+    // ของอยู่แถวเดียวกับทอง จึงเซฟพร้อมกันภายใต้ save_token เสมอ
+    sql: [
+      `alter table characters
+        add column gold integer not null default 0,
+        add column potions integer not null default 3,
+        add column items jsonb not null default '[]'`,
+    ],
+  },
 ];

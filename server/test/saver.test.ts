@@ -1,10 +1,11 @@
+import type { Item } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type CharacterData, PgCharacterRepo } from "../src/characters/repo.ts";
 import { CharacterSaver } from "../src/characters/saver.ts";
 import { Accounts } from "../src/auth/accounts.ts";
 import { useTestDb } from "./testDb.ts";
 
-const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null });
+const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [] });
 
 /** ต้องโหลดก่อนจึงมีสิทธิ์เซฟ */
 async function loaded(repo: ReturnType<typeof fakeRepo>) {
@@ -94,6 +95,7 @@ it("รู้พื้นที่จากข้อมูลที่ยัง�
 });
 
 const t = useTestDb();
+const sword: Item = { id: "a", slot: "weapon", level: 5, rarity: "rare", stats: { atk: 10, critChance: 0.05, lifesteal: 0.03 }, on: true };
 const signUp = async () => (await new Accounts(t.db).register("nari", "password1")).user.accountId;
 const repoSaver = () => {
   const saver = new CharacterSaver(new PgCharacterRepo(t.db));
@@ -106,8 +108,10 @@ it("เซฟลงฐานข้อมูลแล้วโหลดกลั�
   const accountId = await signUp();
   const repo = new PgCharacterRepo(t.db);
   const { data, token } = await repo.claim(accountId);
-  expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null });
-  const next = { accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12 };
+  expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [] });
+  const next: CharacterData = {
+    accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12, gold: 340, potions: 7, items: [sword, { ...sword, id: "b", slot: "armor", on: false }], unknownItems: [],
+  };
   expect(await repo.save(next, token)).toBe(true);
   expect((await repo.claim(accountId)).data).toEqual(next);
   expect(await repo.peekZone(accountId)).toBe("field");
@@ -131,4 +135,15 @@ it("เซิร์ฟเวอร์เก่าเซฟหลังเซิ�
   expect(old.lost).toHaveBeenCalledTimes(1);
   expect(fresh.lost).not.toHaveBeenCalled();
   expect((await fresh.saver.load(accountId)).level).toBe(5);
+});
+
+it("ของที่รุ่นนี้ไม่รู้จักไม่ทำให้เข้าเกมไม่ได้ และยังอยู่หลังเซฟ", async () => {
+  const accountId = await signUp();
+  const strange = [{ ...sword, id: "c", slot: "pet" }, { ...sword, id: "d", gem: "ruby" }, { ...sword, id: "e", stats: { luck: 1 } }, 5];
+  await t.db.query("update characters set items = $1::text::jsonb", [JSON.stringify([sword, ...strange])]);
+  const repo = new PgCharacterRepo(t.db);
+  const { data, token } = await repo.claim(accountId);
+  expect(data).toMatchObject({ items: [sword], unknownItems: strange });
+  await repo.save({ ...data, items: [] }, token);
+  expect(await t.db.query("select items from characters")).toEqual([{ items: strange }]);
 });
