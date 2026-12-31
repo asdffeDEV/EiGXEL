@@ -144,19 +144,20 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
 });
 
 /** เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู */
-async function walk(page: Page, key: "KeyW" | "KeyA", limit: number) {
+async function walk(page: Page, key: "KeyW" | "KeyA" | "KeyD", limit: number) {
   await page.evaluate(([key, limit]) => new Promise<void>((resolve, reject) => {
     const game = (window as unknown as { __game: { serverPosition(): Position | undefined } }).__game;
     const press = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: key }));
     const started = performance.now();
     press("keydown");
     const timer = setInterval(() => {
-      const at = game.serverPosition()?.[key === "KeyA" ? "x" : "y"] ?? Infinity;
+      const here = game.serverPosition()?.[key === "KeyW" ? "y" : "x"];
       const late = performance.now() - started > 20_000;
-      if (at >= limit && !late) return;
+      const arrived = here !== undefined && (key === "KeyD" ? here >= limit : here < limit);
+      if (!arrived && !late) return;
       clearInterval(timer);
       press("keyup");
-      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${at}`)); else resolve();
+      if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${here}`)); else resolve();
     }, 20);
   }), [key, limit] as const);
 }
@@ -314,4 +315,61 @@ test("สกิลไปทางหน้าตัวละคร ไม่ใ�
   const angles = await page.evaluate(() => (window as unknown as { __skills: number[] }).__skills);
   expect(angles).toHaveLength(1);
   expect(Math.abs(angles[0]!)).toBeCloseTo(Math.PI, 5);
+});
+
+async function openShop(page: Page) {
+  await walk(page, "KeyD", 488);
+  await page.keyboard.press("KeyE");
+  await expect(page.getByRole("region", { name: "ร้านพ่อค้า" })).toBeVisible();
+}
+
+test("ซื้อดาบจากพ่อค้า ใส่แล้วพลังโจมตีเพิ่ม ขายได้ และรีเฟรชแล้วของยังอยู่", async ({ browser }) => {
+  const page = await enter(browser, "buyer");
+  const [shop, bag, stats] = ["ร้านพ่อค้า", "กระเป๋า", "ค่าพลัง"].map((name) => page.getByRole("region", { name, exact: true }));
+  await openShop(page);
+  await shop!.getByRole("button", { name: /มีดสั้น/ }).click();
+  await expect(bag!).toContainText("100 ทอง");
+  await shop!.getByRole("button", { name: /เกราะหนัง/ }).click();
+  await expect(bag!).toContainText("0 ทอง");
+  await bag!.getByRole("button", { name: /มีดสั้น/ }).click();
+  await bag!.getByRole("button", { name: "ใส่", exact: true }).click();
+  await bag!.getByRole("button", { name: /เกราะหนัง/ }).click();
+  await bag!.getByRole("button", { name: /^ขาย 8 ทอง/ }).click();
+  await expect(bag!).toContainText("8 ทอง");
+  // เดินออกจากร้านแล้วร้านปิดเอง
+  await walk(page, "KeyA", 420);
+  await expect(shop!).toBeHidden();
+  await page.reload();
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.keyboard.press("KeyC");
+  await expect(stats!).toContainText("พลังโจมตี16");
+  await page.keyboard.press("KeyI");
+  await expect(bag!).toContainText("8 ทอง");
+  await expect(bag!.getByRole("button", { name: /มีดสั้น.*ใส่อยู่/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(bag!).toBeHidden();
+});
+
+test("ดื่มยาแล้ว HP เพิ่มและจำนวนยาลด กระเป๋าเปิดปิดด้วย I", async ({ browser }) => {
+  const page = await enter(browser, "drinker");
+  const bag = page.getByRole("region", { name: "กระเป๋า", exact: true });
+  const potion = page.getByRole("button", { name: /^Q.*ยา/ });
+  await expect(potion).toContainText("3 ขวด");
+  await page.keyboard.press("KeyQ");
+  await openShop(page);
+  await page.getByRole("region", { name: "ร้านพ่อค้า" }).getByRole("button", { name: /เกราะหนัง/ }).click();
+  // ใส่เกราะแล้ว HP สูงสุดเพิ่ม เลือดจึงไม่เต็มชั่วครู่
+  await expect(async () => {
+    await bag.getByRole("button", { name: /เกราะหนัง/ }).click();
+    const wear = bag.getByRole("button", { name: "ใส่", exact: true });
+    if (!(await wear.isVisible())) await bag.getByRole("button", { name: "ถอด", exact: true }).click();
+    await wear.click();
+    await page.keyboard.press("KeyQ");
+    await expect(potion).toContainText("2 ขวด", { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole("meter", { name: "HP" })).toContainText("HP 136 / 136");
+  await page.keyboard.press("KeyI");
+  await expect(bag).toBeHidden();
+  await page.keyboard.press("KeyI");
+  await expect(bag).toBeVisible();
 });

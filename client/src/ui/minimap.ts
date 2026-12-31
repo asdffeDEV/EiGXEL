@@ -45,8 +45,19 @@ export class Minimap {
       paint.fillRect(...at);
       paint.strokeRect(...at);
     }
+    if (map.shop) {
+      const [x, y] = place(map.shop);
+      paint.fillStyle = "#f29ad0";
+      paint.strokeStyle = OUTLINE;
+      paint.lineWidth = 3;
+      paint.beginPath();
+      for (const [dx, dy] of [[0, -14], [13, 0], [0, 14], [-13, 0]]) paint.lineTo(x + dx!, y + dy!);
+      paint.closePath();
+      paint.fill();
+      paint.stroke();
+    }
     Object.assign(this.canvas, { width, height });
-    this.legend.replaceChildren(...legendOf(map).map(({ kind, text }) => el("span", { className: kind }, text)));
+    this.legend.replaceChildren(...legendOf(map).map(({ kind, text }) => el("span", { className: kind }, text)), ...(map.shop ? [el("span", { className: "shopkeeper" }, "พ่อค้า")] : []));
   }
 
   draw({ players, monsters }: ZoneView, myId: string, now: number): void {

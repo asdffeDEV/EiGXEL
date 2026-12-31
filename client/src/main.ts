@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type ChatEvent, GAME_VERSION, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
+import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
 import { Aim } from "./game/aim.ts";
 import { AutoAttack } from "./game/autoAttack.ts";
 import { Keyboard } from "./game/keyboard.ts";
@@ -7,6 +7,7 @@ import { startGame } from "./game/startGame.ts";
 import { api, waitForServer } from "./net/api.ts";
 import { Connection, type GameRoom, type PlayerView } from "./net/connection.ts";
 import "./style.css";
+import { BagWindow } from "./ui/bagWindow.ts";
 import { showAuthScreen } from "./ui/authScreen.ts";
 import { loadBrightness, saveBrightness } from "./ui/brightness.ts";
 import { ChatBox } from "./ui/chatBox.ts";
@@ -16,9 +17,11 @@ import { Hud } from "./ui/hud.ts";
 import { Minimap } from "./ui/minimap.ts";
 import { Overlay, WAKING } from "./ui/overlay.ts";
 import { openSettings } from "./ui/settings.ts";
+import { ShopWindow } from "./ui/shopWindow.ts";
 import { SkillBar } from "./ui/skillBar.ts";
 import { StatsWindow } from "./ui/statsWindow.ts";
 import { StatusBar } from "./ui/statusBar.ts";
+import { Toasts } from "./ui/toasts.ts";
 
 document.title = GAME_NAME;
 const ui = document.querySelector<HTMLElement>("#ui")!;
@@ -69,21 +72,49 @@ async function main() {
     });
     chat.available = scene.online;
     control(true);
-  }, () => stats.toggle());
+  }, () => toggleStats(), () => toggleBag());
   const minimap = new Minimap(ui);
   const stats = new StatsWindow(ui);
+  const act = (action: BagAction) => currentRoom?.send("item", action);
+  const trade = (action: ShopAction) => currentRoom?.send("shop", action);
+  // ร้านกับกระเป๋าเปิดคู่กัน ปิดร้านแล้วกระเป๋ายังอยู่ แต่ปิดกระเป๋าแล้วขายไม่ได้จึงปิดร้านด้วย
+  const bag = new BagWindow(ui, act, trade, () => shop.close());
+  const shop = new ShopWindow(ui, trade, () => { bag.selling = false; });
+  const toasts = new Toasts(ui);
+  /** จอแคบวางหน้าต่างซ้ายกับขวาพร้อมกันไม่พอ */
+  const narrow = () => innerWidth < 1000;
+  const toggleStats = () => {
+    stats.toggle();
+    if (stats.isOpen && narrow()) bag.close();
+  };
+  const openBag = () => { bag.open(); if (narrow()) stats.close(); };
+  const toggleBag = () => { if (bag.isOpen) bag.close(); else openBag(); };
+  const toggleShop = () => {
+    if (shop.isOpen) return shop.close();
+    openBag();
+    shop.open();
+    bag.selling = true;
+  };
+  let owned: BagEvent | undefined;
+  let potionReadyAt = 0;
   const status = new StatusBar(ui);
-  const skillBar = new SkillBar(ui, (slot) => scene.useSkill(slot), () => auto.toggle());
+  const skillBar = new SkillBar(ui, (slot) => scene.useSkill(slot), () => auto.toggle(), () => act({ do: "drink" }));
   skillBar.setAuto(auto.on);
   let me: PlayerView | undefined;
-  setInterval(() => { if (me) skillBar.update(me, (slot) => scene.cooldown(slot)); }, 50);
+  setInterval(() => {
+    if (me) skillBar.update(me, (slot) => scene.cooldown(slot));
+    if (owned) skillBar.setPotion(owned.potions, Math.max(0, potionReadyAt - performance.now()));
+    if (shop.isOpen && !scene.nearShop) shop.close();
+  }, 50);
   setInterval(() => { if (currentRoom?.state?.players) minimap.draw(currentRoom.state, currentRoom.sessionId, performance.now()); }, 200);
   keyboard.onPress((key) => {
-    if (key === "KeyE") currentRoom?.send("use", {});
+    if (key === "KeyE") { if (scene.nearShop) toggleShop(); else currentRoom?.send("use", {}); }
     else if (key === "KeyF") auto.toggle();
-    else if (key === "KeyC") stats.toggle();
+    else if (key === "KeyC") toggleStats();
+    else if (key === "KeyI") toggleBag();
+    else if (key === "KeyQ") act({ do: "drink" });
     else if (key === "KeyM") minimap.toggle();
-    else if (key === "Escape") stats.close();
+    else if (key === "Escape") (shop.isOpen ? shop : bag.isOpen ? bag : stats).close();
     else scene.useSkill(Number(key.slice(-1)) as SkillSlot);
   });
   connection.onRoom((room) => {
@@ -91,18 +122,32 @@ async function main() {
     hud.setZone(ZONES[room.name as ZoneId].name);
     minimap.setMap(ZONES[room.name as ZoneId]);
     scene.useRoom(room);
+    room.onMessage("bag", (next: BagEvent) => {
+      // ยาลดได้ทางเดียวคือดื่ม
+      if (owned && next.potions < owned.potions) potionReadyAt = performance.now() + POTION.cooldownMs;
+      owned = next;
+      scene.setStats(next.stats);
+      hud.setGold(next.gold);
+      bag.update(next);
+      shop.update(next);
+      if (me) stats.update(me, next.stats);
+    });
+    room.onMessage("loot", (event: LootEvent) => toasts.show(event));
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
     room.onStateChange((state) => {
       hud.setOnline(state.online);
       me = state.players.get(room.sessionId);
       if (!me) return;
       status.update(me);
-      stats.update(me);
+      stats.update(me, owned?.stats);
+      shop.setLevel(me.level);
     });
   });
   connection.onStatus((status) => {
     scene.online = chat.available = status === "online";
     if (status !== "online") chat.close();
+    // ขอกระเป๋าหลังตัวรับพร้อมแล้ว รวมถึงหลังต่อเน็ตกลับ
+    else currentRoom?.send("sync", {});
   });
   if (import.meta.env.VITE_E2E) Object.assign(window, { __game: scene });
   await connection.start();

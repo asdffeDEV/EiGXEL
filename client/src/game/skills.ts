@@ -1,4 +1,4 @@
-import { type Axis, DASH, SKILLS, SKILL_BUFFER_MS, type SkillSlot } from "@mmo/shared";
+import { type Axis, DASH, SKILLS, SKILL_BUFFER_MS, type SkillSlot, cooldownMs } from "@mmo/shared";
 
 /** รอเซิร์ฟเวอร์ยืนยันการพุ่งนานสุดเท่านี้ */
 const CONFIRM_MS = 1000;
@@ -16,12 +16,14 @@ export function skillAngle(slot: SkillSlot, { dx, dy }: { dx: Axis; dy: Axis }, 
 
 /** คูลดาวน์ที่ผู้เล่นเห็น และการพุ่งล่วงหน้า เซิร์ฟเวอร์ยังเป็นผู้ตัดสิน */
 export class Skills {
+  /** เร่งสกิลจากของที่ใส่ */
+  haste = 0;
   private readonly readyAt = [0, 0, 0];
   private wanted: { angle: number; until: number } | undefined;
   private dash = { left: 0, angle: 0 };
 
   /** เซิร์ฟเวอร์ใช้ท่านี้แล้ว */
-  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + SKILLS[slot - 1]!.cooldownMs; }
+  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + cooldownMs(SKILLS[slot - 1]!.cooldownMs, this.haste); }
 
   remaining(slot: SkillSlot, now: number): number { return Math.max(0, this.readyAt[slot - 1]! - now); }
 

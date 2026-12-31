@@ -1,4 +1,4 @@
-import { SKILLS, type SkillSlot } from "@mmo/shared";
+import { POTION, SKILLS, type SkillSlot } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
 import { el } from "./dom.ts";
 
@@ -16,8 +16,14 @@ export class SkillBar {
   private readonly autoState = el("small");
   private readonly auto = el("button", { type: "button", className: "skill auto", title: "ฟันมอนสเตอร์ใกล้ตัวให้เอง" }, el("kbd", {}, "F"), el("span", {}, "ออโต้"), this.autoState);
 
-  constructor(root: HTMLElement, onUse: (slot: SkillSlot) => void, onAuto: () => void) {
-    root.append(el("section", { className: "skills", ariaLabel: "สกิล" }, ...this.slots.map(({ button }) => button), this.auto));
+  private readonly potionShade = el("i");
+  private readonly potionWait = el("b");
+  private readonly potionCount = el("small");
+  private readonly potion = el("button", { type: "button", className: "skill potion", title: `ฟื้น HP ${POTION.heal * 100}%` }, this.potionShade, el("kbd", {}, "Q"), this.potionWait, el("span", {}, "ยา"), this.potionCount);
+
+  constructor(root: HTMLElement, onUse: (slot: SkillSlot) => void, onAuto: () => void, onDrink: () => void) {
+    root.append(el("section", { className: "skills", ariaLabel: "สกิล" }, ...this.slots.map(({ button }) => button), this.potion, this.auto));
+    this.potion.onclick = () => { this.potion.blur(); onDrink(); };
     this.auto.onclick = () => { this.auto.blur(); onAuto(); };
     this.slots.forEach(({ button }, i) => {
       button.onclick = () => { button.blur(); onUse((i + 1) as SkillSlot); };
@@ -28,6 +34,17 @@ export class SkillBar {
     this.auto.dataset.state = on ? "ready" : "off";
     this.auto.ariaPressed = String(on);
     this.autoState.textContent = on ? "เปิดอยู่" : "ปิดอยู่";
+  }
+
+  /** left คือคูลดาวน์ที่เหลือ */
+  setPotion(count: number, left: number): void {
+    const state = count === 0 ? "dry" : left > 0 ? "waiting" : "ready";
+    if (this.potion.dataset.state !== state) this.potion.dataset.state = state;
+    this.potionShade.style.height = `${(left / POTION.cooldownMs) * 100}%`;
+    const seconds = left > 0 ? String(Math.ceil(left / 1000)) : "";
+    if (this.potionWait.textContent !== seconds) this.potionWait.textContent = seconds;
+    const text = `${count} ขวด`;
+    if (this.potionCount.textContent !== text) this.potionCount.textContent = text;
   }
 
   update(me: PlayerView, remaining: (slot: SkillSlot) => number): void {

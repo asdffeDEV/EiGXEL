@@ -1,0 +1,40 @@
+import { type Item, type LootEvent, RARITIES, type Rarity, type Stats, itemName, sellPrice } from "@mmo/shared";
+import { formatNumber } from "./format.ts";
+
+/** ข้อความของค่าพลัง ตามลำดับที่แสดง */
+const percent = (value: number) => `${Math.round(value * 1000) / 10}%`;
+const STATS: readonly [stat: keyof Stats, name: string, text: (value: number) => string][] = [
+  ["atk", "พลังโจมตี", formatNumber], ["hp", "HP", formatNumber], ["def", "ป้องกัน", formatNumber], ["mana", "มานา", formatNumber],
+  ["critChance", "คริติคอล", percent], ["critDamage", "แรงคริติคอล", percent], ["dodge", "หลบหลีก", percent], ["lifesteal", "ดูดเลือด", percent],
+  ["penetration", "เจาะเกราะ", percent], ["attackSpeed", "ความเร็วโจมตี", percent], ["haste", "เร่งสกิล", percent],
+  ["hpRegen", "ฟื้นฟู", (value) => `${percent(value)}/วิ`],
+];
+
+export interface CompareRow { name: string; value: string; diff: number; change: string }
+
+/** เทียบกับชิ้นที่ใส่อยู่ รวมค่าที่ชิ้นเก่ามีแต่ชิ้นใหม่ไม่มี */
+export function compareRows(item: Pick<Item, "stats">, worn: Pick<Item, "stats"> | undefined): CompareRow[] {
+  return STATS.flatMap(([stat, name, text]) => {
+    const [value, old] = [item.stats[stat], worn?.stats[stat]];
+    if (value === undefined && old === undefined) return [];
+    // ปัดเศษทศนิยมจากการลบ
+    const diff = Number(((value ?? 0) - (old ?? 0)).toFixed(4));
+    return [{ name, value: text(value ?? 0), diff, change: diff === 0 ? "" : `${diff > 0 ? "+" : "-"}${text(Math.abs(diff))}` }];
+  });
+}
+
+export const statSummary = (item: Pick<Item, "stats">): string => compareRows(item, undefined).map(({ name, change }) => `${name} ${change}`).join("  ");
+
+type Named = Pick<Item, "slot" | "level" | "rarity" | "stats">;
+export const itemTitle = (item: Named): string => `${itemName(item)} Lv.${item.level} (${RARITIES[item.rarity].name})`;
+
+export interface LootText { text: string; item?: Item; rarity?: Rarity }
+
+/** ป้ายที่ควรขึ้นเมื่อได้ของ ทองจากมอนสเตอร์ไม่ขึ้นป้ายเพราะถี่เกินไป */
+export function lootText({ gold, item, sold }: LootEvent): LootText[] {
+  const lines: LootText[] = [];
+  if (gold < 0) lines.push({ text: `ล้มลง เสียทอง ${formatNumber(-gold)}` });
+  if (item && item.id !== sold?.id) lines.push({ text: `ได้ ${itemTitle(item)}`, item, rarity: item.rarity });
+  if (sold) lines.push({ text: `กระเป๋าเต็ม ขาย ${itemTitle(sold)} ได้ ${formatNumber(sellPrice(sold))} ทอง`, item: sold });
+  return lines;
+}
