@@ -1,4 +1,4 @@
-import { type Grid, stepMove } from "@mmo/shared";
+import { DASH, type Grid, stepInput, stepMove } from "@mmo/shared";
 import { expect, it } from "vitest";
 import { Predictor } from "../src/game/prediction.ts";
 
@@ -49,4 +49,22 @@ it("คำสั่งที่หายระหว่างทางไม่�
 
 it("เริ่ม seq ต่อจากที่เซิร์ฟเวอร์มีอยู่", () => {
   expect(new Predictor(MAP, start, 7).tick(1, 0)?.seq).toBe(8);
+});
+
+it("พุ่งล่วงหน้าตรงกับที่เซิร์ฟเวอร์คำนวณ และถูกดึงกลับเมื่อเซิร์ฟเวอร์ไม่ให้พุ่ง", () => {
+  const p = new Predictor(MAP, start);
+  let server = start;
+  for (let i = 0; i < DASH.ticks; i++) {
+    const input = p.tick(0, 1, 0)!;
+    expect(input).toEqual({ seq: i + 1, dx: 0, dy: 1, dash: 0 });
+    server = stepInput(MAP, server, input);
+  }
+  expect(p.renderPosition(1)).toEqual({ x: 144, y: 80 });
+  p.reconcile(server, 4);
+  expect(p.renderPosition(1)).toEqual({ x: 144, y: 80 });
+
+  const refused = new Predictor(MAP, start);
+  for (let i = 0; i < DASH.ticks; i++) refused.tick(0, 1, 0);
+  refused.reconcile({ x: 80, y: 96 }, 4);
+  expect(refused.renderPosition(1)).toEqual({ x: 80, y: 96 });
 });

@@ -1,7 +1,7 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import {
   CHAT_INTERVAL_MS, type ChatEvent, CLOSE, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE,
-  TOWN, ZONES, type ZoneId, distance, facingOf, isBlocked, stepMove,
+  TOWN, ZONES, type ZoneId, distance, isBlocked,
 } from "@mmo/shared";
 import { z } from "zod";
 import type { SessionUser } from "../auth/accounts.ts";
@@ -18,9 +18,10 @@ import { MonsterState, Player, ZoneState } from "./schema.ts";
 const Axis = z.union([z.literal(-1), z.literal(0), z.literal(1)]);
 /** v: รุ่นของไคลเอนต์, tab: รหัสประจำแท็บ, auto: ต่อใหม่เองโดยผู้ใช้ไม่ได้กด */
 const JoinOptions = z.object({ v: z.number().optional(), tab: z.string().max(64).optional(), auto: z.boolean().optional() }).catch({});
-const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: Axis });
+const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: Axis, dash: z.number().optional() });
 
 const Aim = z.object({ angle: z.number(), attacking: z.boolean() });
+const Skill = z.object({ slot: z.union([z.literal(1), z.literal(3)]), angle: z.number() });
 /** นอนอยู่ก่อนกลับเมือง */
 const DEATH_MS = 3000;
 
@@ -89,6 +90,13 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       seat.lastActive = Date.now();
       Object.assign(seat.fighter, aim.data);
     });
+    this.onMessage("skill", (client, message: unknown) => {
+      const seat = this.seats.get(client.sessionId);
+      const skill = Skill.safeParse(message);
+      if (!seat || !skill.success) return;
+      seat.lastActive = Date.now();
+      seat.fighter.castSkill(skill.data.slot, skill.data.angle, Date.now());
+    });
     this.onMessage("chat", (client, message: { text?: unknown } | null) => {
       const seat = this.seats.get(client.sessionId);
       const text = cleanChat(message?.text);
@@ -127,7 +135,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
     const position = saved.zone !== this.map.id || isBlocked(this.map, saved.x, saved.y) ? this.map.spawn : saved;
     const fighter = new Fighter({ ...saved, id: client.sessionId, x: position.x, y: position.y });
-    const player = new Player({ name: user.username, facing: "down", lastSeq: 0, online: true, ...visible(fighter) });
+    const player = new Player({ name: user.username, lastSeq: 0, online: true, ...visible(fighter) });
     const { tab } = JoinOptions.parse(options);
     this.seats.set(client.sessionId, { client, tab, user, player, fighter, character: saved, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0 });
     this.state.players.set(client.sessionId, player);
@@ -231,14 +239,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
         continue;
       }
       const { fighter, player } = seat;
-      for (const { seq, dx, dy } of seat.inputs.take()) {
-        player.lastSeq = seq;
-        if (fighter.dead) continue;
-        Object.assign(fighter, stepMove(this.map, fighter, dx, dy));
-        if (dx !== 0) player.facing = dx > 0 ? "right" : "left";
-        else if (dy !== 0) player.facing = dy > 0 ? "down" : "up";
+      for (const input of seat.inputs.take()) {
+        player.lastSeq = input.seq;
+        fighter.step(this.map, input, now);
       }
-      if (fighter.attacking && !fighter.dead) player.facing = facingOf(Math.cos(fighter.angle), Math.sin(fighter.angle));
     }
 
     const events = this.combat.tick(now, [...this.seats.values()].map((seat) => seat.fighter));
@@ -279,7 +283,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
 /** ค่าของนักสู้ที่ส่งให้ไคลเอนต์ HP ปัดขึ้นเพื่อไม่ให้คนที่ยังรอดเห็นเป็น 0 */
 const visible = (f: Fighter) => ({
-  x: f.x, y: f.y, level: f.level, xp: f.xp, hp: Math.ceil(f.hp), maxHp: f.stats.hp, mana: Math.floor(f.mana), maxMana: f.stats.mana, dead: f.dead,
+  x: f.x, y: f.y, facing: f.facing, guarding: f.guarding, level: f.level, xp: f.xp, hp: Math.ceil(f.hp), maxHp: f.stats.hp, mana: Math.floor(f.mana), maxMana: f.stats.mana, dead: f.dead,
 });
 
 /** เขียนเฉพาะค่าที่เปลี่ยน เพื่อไม่ให้ Colyseus ส่งค่าเดิมซ้ำ */

@@ -1,4 +1,4 @@
-import { type Axis, type Grid, type MoveInput, type Vec, TICK_RATE, stepMove } from "@mmo/shared";
+import { type Axis, type Grid, type MoveInput, type Vec, TICK_RATE, stepInput } from "@mmo/shared";
 
 /** ยืนนิ่งครบ 1 วินาทีแล้วยังไม่ถูกยืนยัน แปลว่าคำสั่งหายระหว่างทาง */
 const LOST_AFTER_TICKS = TICK_RATE;
@@ -15,9 +15,10 @@ export class Predictor {
     this.previous = this.current = this.confirmed = { x: start.x, y: start.y };
   }
 
-  tick(dx: Axis, dy: Axis): MoveInput | null {
+  /** dash คือมุมพุ่งของก้าวนี้ */
+  tick(dx: Axis, dy: Axis, dash?: number): MoveInput | null {
     this.previous = this.current;
-    if (dx === 0 && dy === 0) {
+    if (dx === 0 && dy === 0 && dash === undefined) {
       if (this.pending.length > 0 && ++this.idleTicks >= LOST_AFTER_TICKS) {
         this.pending = [];
         this.previous = this.current = this.confirmed;
@@ -25,9 +26,9 @@ export class Predictor {
       return null;
     }
     this.idleTicks = 0;
-    const input: MoveInput = { seq: ++this.seq, dx, dy };
+    const input: MoveInput = { seq: ++this.seq, dx, dy, ...(dash !== undefined && { dash }) };
     this.pending.push(input);
-    this.current = stepMove(this.map, this.current, dx, dy);
+    this.current = stepInput(this.map, this.current, input);
     return input;
   }
 
@@ -35,7 +36,7 @@ export class Predictor {
     this.confirmed = { x: server.x, y: server.y };
     this.pending = this.pending.filter((input) => input.seq > lastSeq);
     let next = this.confirmed;
-    for (const { dx, dy } of this.pending) next = stepMove(this.map, next, dx, dy);
+    for (const input of this.pending) next = stepInput(this.map, next, input);
     this.previous = {
       x: this.previous.x + next.x - this.current.x,
       y: this.previous.y + next.y - this.current.y,

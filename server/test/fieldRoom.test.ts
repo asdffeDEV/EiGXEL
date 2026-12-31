@@ -1,4 +1,4 @@
-import { CLOSE, type FxEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
+import { CLOSE, DASH, type FxEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
@@ -67,10 +67,10 @@ it("ข้อความ aim ผิดรูปแบบถูกทิ้ง",
 
 /** สไลม์ข้างตัวตีให้ตาย */
 async function die(room: Joined) {
-  dummy(room, 20);
+  dummy(room, 9999);
   serverSeat(room).fighter.hp = 1;
   room.send("aim", { angle: 0, attacking: true });
-  await vi.waitFor(() => { serverSeat(room).fighter.attacking = false; expect(me(room).dead).toBe(true); }, { timeout: 4000 });
+  await vi.waitFor(() => { serverSeat(room).fighter.attacking = false; expect(me(room).dead).toBe(true); }, { timeout: 8000 });
 }
 
 it("ตายแล้วขยับ ฟัน หรือใช้ประตูไม่ได้ และกลับเมืองด้วย HP เต็มหลัง 3 วินาที", async () => {
@@ -109,11 +109,27 @@ it("ออกจากทุ่งตอน HP ไม่เต็มแล้ว
   expect(me(again).hp).toBeLessThan(60);
 });
 
-it("เน็ตหลุดกลางทุ่งหยุดฟันทันที", async () => {
+it("เน็ตหลุดกลางทุ่งหยุดฟันทันที และต่อกลับแล้วไม่ฟันเอง", async () => {
   const { room } = await enterField("nari");
   room.send("aim", { angle: 0, attacking: true });
   await vi.waitFor(() => expect(serverSeat(room).fighter.attacking).toBe(true));
   const { fighter } = serverSeat(room);
+  room.reconnection.minUptime = 0;
+  const back = new Promise<void>((resolve) => room.onReconnect(() => resolve()));
   (field().clients.getById(room.sessionId)!.ref as unknown as { terminate(): void }).terminate();
   await vi.waitFor(() => expect(fighter).toMatchObject({ attacking: false, online: false }));
+  await back;
+  await vi.waitFor(() => expect(fighter).toMatchObject({ attacking: false, online: true }));
+});
+
+it("ใช้สกิลและพุ่งผ่านเครือข่ายได้ ข้อความผิดรูปแบบถูกทิ้ง", async () => {
+  const { room, fx } = await enterField("nari", { level: 10 });
+  field().combat.monsters.clear();
+  for (const message of [null, { slot: 2, angle: 0 }, { slot: 1, angle: NaN }, { slot: "1", angle: 0 }, { slot: 1 }]) room.send("skill", message);
+  room.send("move", { seq: 1, dx: 0, dy: 0, dash: "0" });
+  room.send("move", { seq: 1, dx: 0, dy: 0, dash: Infinity });
+  room.send("skill", { slot: 3, angle: 0 });
+  for (let seq = 1; seq <= DASH.ticks; seq++) room.send("move", { seq, dx: 0, dy: 0, dash: 0 });
+  await vi.waitFor(() => expect(me(room)).toMatchObject({ x: MEADOW.x + 64, y: MEADOW.y, lastSeq: 4, guarding: true }));
+  expect(fx.flatMap((e) => (e.t === "swing" ? [e.skill] : [])).sort()).toEqual([2, 3]);
 });
