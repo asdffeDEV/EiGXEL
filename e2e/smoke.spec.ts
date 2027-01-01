@@ -486,3 +486,36 @@ test("ยังไม่เลือกอาชีพ: เปิดหน้า
   await expect(page.getByText("กลับเมืองเพื่อเลือกอาชีพ")).toBeVisible();
   await expect(chooser).toBeHidden();
 });
+
+test("เลเวล 10 ตื่นพลังที่แท่น ใส่แต้ม แล้วรีเฟรชยังอยู่ และไม่ตื่นจากดับเบิลคลิกหรือ Enter", async ({ browser }) => {
+  const page = await enter(browser, "awakener");
+  const altar = page.getByRole("region", { name: "ตื่นพลัง", exact: true });
+  const status = page.getByRole("region", { name: "สถานะตัวละคร" });
+  await walk(page, "KeyA", 300);
+  await walk(page, "KeyW", 326);
+  await page.keyboard.press("KeyE");
+  await expect(altar.getByRole("button", { name: "ต้องเลเวล 10 (ตอนนี้ 1)" })).toBeDisabled();
+  await say(page, "/giveexp awakener 62510");
+  await expect(status).toContainText("เลเวล 10");
+  await altar.getByRole("button", { name: "นักเวท" }).click();
+  await altar.getByRole("button", { name: "ตื่นพลัง", exact: true }).dblclick();
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("ข้อความแชต")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(status).toContainText("เลเวล 10");
+  await altar.getByRole("button", { name: "กดอีกครั้งเพื่อเกิดใหม่เป็นนักเวท" }).click();
+  await expect(status).toContainText("★1 เลเวล 1");
+  await expect(page.getByRole("log")).toContainText("awakener ตื่นพลังครั้งที่ 1");
+  await expect(altar).toContainText("แต้มเหลือ 1");
+  await altar.getByRole("button", { name: "ใส่แต้ม ลูกไฟ" }).click();
+  await expect(altar).toContainText("แต้มเหลือ 0");
+  await expect(altar.getByRole("button", { name: "ใส่แต้ม HP" })).toBeDisabled();
+  await page.reload();
+  await expect(status).toContainText("★1 เลเวล 1");
+  await page.keyboard.press("KeyE");
+  await expect(altar).toContainText("แต้มเหลือ 0");
+  await expect(altar).toContainText("ดาเมจ +10%");
+  await page.keyboard.press("Escape");
+  await expect(altar).toBeHidden();
+});
