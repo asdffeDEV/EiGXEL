@@ -82,6 +82,14 @@ describe("TOWN", () => {
     expect(ZONES.field.altar).toBeUndefined();
   });
 
+  it("ทั่งเดินไปใช้ได้ และอยู่คนละระยะกับจุดอื่นที่กด E", () => {
+    const anvil = TOWN.anvil!;
+    expect([count("anvil"), count("forge")]).toEqual([1, 1]);
+    expect([...reachable()].some((i) => distance({ x: (i % TOWN.width + 0.5) * TILE, y: (Math.floor(i / TOWN.width) + 0.5) * TILE }, anvil) < GATE_RANGE / 2)).toBe(true);
+    for (const other of [...TOWN.gates, TOWN.shop!, TOWN.altar!]) expect(distance(other, anvil)).toBeGreaterThan(GATE_RANGE * 2);
+    expect(ZONES.field.anvil).toBeUndefined();
+  });
+
   it("ลานหินมีที่ว่าง 6x4 ช่องให้ร้านและคนมุง", () => {
     const free = (x: number, y: number) => at(x, y) === "s" && !TOWN.solid[y * TOWN.width + x];
     const fits = TOWN.tiles.some((_, i) => {

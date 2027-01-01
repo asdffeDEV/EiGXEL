@@ -1,8 +1,8 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import {
-  type BagEvent, type HealEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, type FxEvent, GAME_VERSION, GATE_RANGE, type GameMap, isPointKey, IDLE_MS, JOBS, MAX_LEVEL, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
-  TOWN, ZONES, type ZoneId, distance, isBlocked,
+  ANNOUNCE_PLUS, type BagEvent, type HealEvent, type UpgradeEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, type FxEvent, GAME_VERSION, GATE_RANGE, type GameMap, isPointKey, IDLE_MS, JOBS, MAX_LEVEL, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
+  TOWN, type Vec, ZONES, type ZoneId, distance, isBlocked, itemName,
 } from "@mmo/shared";
 import { z } from "zod";
 import type { SessionUser } from "../auth/accounts.ts";
@@ -31,6 +31,7 @@ const ShopMessage = z.union([
   z.object({ do: z.literal("sell"), id: z.string() }), z.object({ do: z.literal("sellCommon") }),
   z.object({ do: z.literal("buy"), slot: z.enum(ITEM_SLOTS) }), z.object({ do: z.literal("buyPotions"), count: z.union([z.literal(1), z.literal(5)]) }),
 ]);
+const UpgradeMessage = z.object({ id: z.string(), to: z.int().positive(), material: z.string().optional() });
 /** คำสั่งเกี่ยวกับของต่อวินาทีต่อคน เพราะแต่ละครั้งเขียนฐานข้อมูล */
 const BAG_ACTIONS_PER_SECOND = 10;
 /** นอนอยู่ก่อนกลับเมือง */
@@ -54,6 +55,10 @@ export interface Seat {
   lastChat: number;
   /** เวลาของคำสั่งเกี่ยวกับของในหนึ่งวินาทีล่าสุด */
   bagActions: number[];
+  /** ประกาศที่รอส่งหลังข้อมูลเข้าคิวเซฟแล้ว */
+  news: string[];
+  /** ผลตีบวกที่รอบอกเจ้าของหลังเข้าคิวเซฟแล้ว กันการออกทันทีที่เห็นว่าพลาดเพื่อเอาของคืน */
+  results: UpgradeEvent[];
   /** กระเป๋าล่าสุดที่เจ้าของเห็น null = ขอมาแล้วแต่ยังไม่ได้ส่ง ไม่มี = ยังไม่พร้อมรับ */
   sentBag?: BagEvent | null;
   reconnection?: Deferred<Client>;
@@ -126,20 +131,33 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (this.map.id === TOWN.id && fighter.savedJob === null && !fighter.dead) fighter.setJob(choice.data.job);
     });
     this.onMessage("awaken", (client, message: unknown) => {
-      const seat = this.atAltar(client);
+      const seat = this.seatAt(client, this.map.altar);
       const choice = JobMessage.safeParse(message);
       // เลเวลเปลี่ยนทันทีใน fighter ข้อความซ้ำใน tick เดียวกันจึงไม่ผ่าน
       if (!seat || !choice.success || !seat.fighter.awaken(choice.data.job)) return;
       const { id, awakens } = seat.fighter;
       this.broadcast("fx", [{ t: "awaken", id, awakens }] satisfies FxEvent[]);
-      ZoneRoom.world.broadcastChat({ kind: "system", text: `${seat.user.username} ตื่นพลังครั้งที่ ${awakens}` });
+      seat.news.push(`${seat.user.username} ตื่นพลังครั้งที่ ${awakens}`);
     });
     this.onMessage("points", (client, message: unknown) => {
-      const seat = this.atAltar(client);
+      const seat = this.seatAt(client, this.map.altar);
       const action = PointsMessage.safeParse(message);
       if (!seat || !action.success || !this.mayUseBag(seat)) return;
       if (action.data.do === "spend") seat.fighter.spend(action.data.key);
       else seat.fighter.resetPoints();
+    });
+    this.onMessage("upgrade", (client, message: unknown) => {
+      const seat = this.seatAt(client, this.map.anvil);
+      const action = UpgradeMessage.safeParse(message);
+      if (!seat || !action.success || !this.mayUseBag(seat)) return;
+      const { fighter } = seat;
+      const { id, to, material } = action.data;
+      const result = fighter.bag.upgrade(id, to, material, Math.random);
+      if (!result) return;
+      const item = fighter.bag.items.find((i) => i.id === id)!;
+      if (item.on) fighter.refreshStats();
+      seat.results.push({ id, ok: result === "up", plus: item.plus ?? 0 });
+      if (result === "up" && to >= ANNOUNCE_PLUS) seat.news.push(`${seat.user.username} ตีบวก ${itemName(item, fighter.job)} +${to} สำเร็จ`);
     });
     this.onMessage("sync", (client) => {
       const seat = this.seats.get(client.sessionId);
@@ -210,7 +228,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     const fighter = new Fighter({ ...saved, id: client.sessionId, x: position.x, y: position.y }, new Bag(saved, randomUUID));
     const player = new Player({ name: user.username, lastSeq: 0, online: true, ...visible(fighter) });
     const { tab } = JoinOptions.parse(options);
-    this.seats.set(client.sessionId, { client, tab, user, player, fighter, character: saved, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0, bagActions: [] });
+    this.seats.set(client.sessionId, { client, tab, user, player, fighter, character: saved, inputs: new InputQueue(), lastActive: Date.now(), lastChat: 0, bagActions: [], news: [], results: [] });
     this.state.players.set(client.sessionId, player);
   }
 
@@ -293,10 +311,10 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     return fighter.level;
   }
 
-  private atAltar(client: Client): Seat | undefined {
+  /** ที่นั่งของคนที่ยืนใกล้จุดนี้พอจะใช้ได้ */
+  private seatAt(client: Client, spot: Vec | undefined): Seat | undefined {
     const seat = this.seats.get(client.sessionId);
-    const { altar } = this.map;
-    return seat && altar && !seat.leaving && distance(altar, seat.fighter) <= GATE_RANGE ? seat : undefined;
+    return seat && spot && !seat.leaving && distance(spot, seat.fighter) <= GATE_RANGE ? seat : undefined;
   }
 
   private mayUseBag(seat: Seat): boolean {
@@ -343,6 +361,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     if (!seat) return;
     this.seats.delete(sessionId);
     this.state.players.delete(sessionId);
+    // สิ่งที่เกิดหลัง tick ล่าสุดต้องไม่หาย ส่วนคนที่กำลังย้ายเซฟเป็นพื้นที่ใหม่แล้ว
+    if (!seat.leaving) this.record(seat);
     await ZoneRoom.world.services.saver.flush(seat.user.accountId);
   }
 
@@ -371,15 +391,24 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
   /** ส่งผลของ tick นี้ให้ไคลเอนต์และตัวเซฟ */
   private settle(seat: Seat, now: number): void {
-    const { fighter, character } = seat;
-    const { saver } = ZoneRoom.world.services;
+    const { fighter } = seat;
     if (fighter.dead && seat.leaveAt === undefined) {
       seat.leaveAt = now + DEATH_MS;
       const lost = fighter.bag.loseOnDeath();
       if (lost > 0) fighter.loot.push({ gold: -lost });
     }
     assignChanged(seat.player, visible(fighter));
+    this.record(seat);
     this.sendBag(seat);
+    for (const result of seat.results.splice(0)) seat.client.send("upgraded", result);
+    for (const text of seat.news.splice(0)) ZoneRoom.world.broadcastChat({ kind: "system", text });
+    if (seat.leaveAt !== undefined && now >= seat.leaveAt) this.kickAccount(seat.user.accountId, CLOSE.TRAVEL);
+  }
+
+  /** ส่งค่าที่เปลี่ยนให้ตัวเซฟ */
+  private record(seat: Seat): void {
+    const { character } = seat;
+    const { saver } = ZoneRoom.world.services;
     const next = this.snapshot(seat);
     const changed = (Object.keys(next) as (keyof CharacterData)[]).some((key) => next[key] !== character[key]);
     if (changed) {
@@ -388,7 +417,6 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       // เลเวล ของ และความตายต้องไม่หายแม้เซิร์ฟเวอร์ล่มก่อนรอบเซฟถัดไป
       if ((["level", "zone", "items", "potions", "job", "awakens", "points"] as const).some((key) => next[key] !== character[key])) void saver.flush(next.accountId);
     }
-    if (seat.leaveAt !== undefined && now >= seat.leaveAt) this.kickAccount(seat.user.accountId, CLOSE.TRAVEL);
   }
 
   /** ส่งให้เจ้าของคนเดียว ไม่อยู่ใน state ที่ทุกคนเห็น */

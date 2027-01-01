@@ -12,6 +12,8 @@ export const FOOTPRINT = {
   gate: { w: 6, h: 2 },
   fountain: { w: 2, h: 2 },
   altar: { w: 1, h: 1 },
+  anvil: { w: 2, h: 1 },
+  forge: { w: 2, h: 1 },
   pine: { w: 1, h: 1 },
   barrel: { w: 1, h: 1 },
   grave: { w: 1, h: 1 },
@@ -48,6 +50,8 @@ export interface GameMap {
   shop?: Vec & { text: string };
   /** แท่นตื่นพลัง ใช้ระยะ GATE_RANGE */
   altar?: Vec & { text: string };
+  /** ทั่งตีบวก ใช้ระยะ GATE_RANGE */
+  anvil?: Vec & { text: string };
   /** วงที่มอนสเตอร์ไม่เข้า */
   safe?: Vec & { radius: number };
   solid: boolean[];

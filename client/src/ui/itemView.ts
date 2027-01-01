@@ -18,7 +18,7 @@ export function itemCell(item: Item, job: Job, selected: boolean, onSelect: () =
   const fits = canWear(item, job);
   const title = itemTitle(item, job) + (fits ? "" : ` ${ownerText(item)}`);
   const button = el("button", { type: "button", className: `cell ${item.rarity}${fits ? "" : " unfit"}`, title, ariaLabel: title + (item.on ? " ใส่อยู่" : ""), ariaPressed: String(selected) },
-    iconImage(itemIcon(item, job)));
+    iconImage(itemIcon(item, job)), ...(item.plus ? [el("small", {}, `+${item.plus}`)] : []));
   button.onclick = onSelect;
   return button;
 }

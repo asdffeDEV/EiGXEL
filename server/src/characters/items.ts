@@ -10,6 +10,8 @@ const SavedItem = z.strictObject({
   level: z.int().positive(),
   rarity: z.enum(RARITY_ORDER),
   stats: z.partialRecord(StatName, z.number()),
+  plus: z.int().nonnegative().optional(),
+  fails: z.int().nonnegative().optional(),
   on: z.boolean(),
 });
 

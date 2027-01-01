@@ -1,5 +1,5 @@
 import {
-  BAG_SIZE, DEATH_GOLD_LOSS, type Item, type ItemSlot, type Job, MAX_POTIONS, POTION, buyPrice, canWear, sellPrice, shopStock,
+  BAG_SIZE, DEATH_GOLD_LOSS, type Item, type ItemSlot, type Job, MAX_POTIONS, POTION, buyPrice, canFeed, canWear, isJunk, isPrecious, needsMaterial, sellPrice, shopStock, upgradeChance, upgradePrice,
 } from "@mmo/shared";
 
 const MAX_GOLD = 2_000_000_000;
@@ -34,7 +34,7 @@ export class Bag {
       this.list = [...this.list, item];
       return { sold: undefined };
     }
-    const plain = ({ rarity }: Item) => rarity === "common" || rarity === "good";
+    const plain = (i: Item) => !isPrecious(i);
     const cheapest = plain(item) ? undefined : this.list.filter((i) => !i.on && plain(i)).reduce<Item | undefined>((a, b) => (a && sellPrice(a) <= sellPrice(b) ? a : b), undefined);
     if (cheapest) this.list = [...this.list.filter((i) => i !== cheapest), item];
     const sold = cheapest ?? item;
@@ -70,9 +70,22 @@ export class Bag {
     return true;
   }
 
+  /** undefined = ทำไม่ได้ to ต้องเป็นขั้นถัดไปพอดี พลาดก็เสียทองและของที่ใช้ */
+  upgrade(id: string, to: number, materialId: string | undefined, random: () => number): "up" | "fail" | undefined {
+    const item = this.list.find((i) => i.id === id);
+    if (!item || to !== (item.plus ?? 0) + 1) return undefined;
+    const material = needsMaterial(to) ? this.list.find((i) => i.id === materialId && canFeed(item, i)) : undefined;
+    if ((needsMaterial(to) && !material) || !this.pay(upgradePrice(item.level, to))) return undefined;
+    const { fails = 0, ...rest } = item;
+    const ok = random() < upgradeChance(to, fails);
+    const next: Item = ok ? { ...rest, plus: to } : { ...item, fails: fails + 1 };
+    this.list = this.list.flatMap((i) => (i === item ? [next] : i === material ? [] : [i]));
+    return ok ? "up" : "fail";
+  }
+
   /** ขายของธรรมดาที่ไม่ได้ใส่ทั้งหมด คืนทองที่ได้ */
   sellCommon(): number {
-    const sold = this.list.filter((i) => !i.on && i.rarity === "common");
+    const sold = this.list.filter(isJunk);
     if (sold.length === 0) return 0;
     const total = sold.reduce((sum, i) => sum + sellPrice(i), 0);
     this.list = this.list.filter((i) => !sold.includes(i));

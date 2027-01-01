@@ -1,6 +1,6 @@
 import { JOB_INFO, MAX_LEVEL, type Stats, jobOf, xpToNext } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
-import { formatNumber, starred } from "./format.ts";
+import { amount, formatNumber, starred } from "./format.ts";
 
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const of = (value: number, max: number) => `${formatNumber(value)} / ${formatNumber(max)}`;
@@ -13,8 +13,8 @@ export function statRows({ level, awakens, xp, hp, maxHp, mana, maxMana }: Playe
     ["EXP", level >= MAX_LEVEL ? "เลเวลสูงสุดแล้ว" : of(xp, xpToNext(level, awakens))],
     ["HP", of(hp, maxHp)],
     ["มานา", of(mana, maxMana)],
-    ["พลังโจมตี", formatNumber(atk)],
-    ["ป้องกัน", formatNumber(def)],
+    ["พลังโจมตี", amount(atk)],
+    ["ป้องกัน", amount(def)],
     ["คริติคอล", `${percent(critChance)} (แรง ${percent(critDamage)})`],
     ["หลบหลีก", percent(dodge)],
     ["ดูดเลือด", percent(lifesteal)],

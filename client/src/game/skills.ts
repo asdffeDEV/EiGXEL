@@ -30,6 +30,11 @@ export class Skills {
   setJob(job: Job): void {
     if (job === this.job) return;
     this.job = job;
+    this.clear();
+  }
+
+  /** ตื่นพลังแล้วเซิร์ฟเวอร์ล้างให้เช่นกัน แม้เป็นอาชีพเดิม */
+  clear(): void {
     this.readyAt.fill(0);
     this.wanted = undefined;
     this.dash.left = 0;

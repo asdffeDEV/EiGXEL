@@ -8,3 +8,9 @@ export function formatNumber(n: number): string {
 
 /** ชื่อพร้อมจำนวนครั้งที่ตื่นพลัง */
 export const starred = (name: string, awakens: number): string => (awakens > 0 ? `★${awakens} ${name}` : name);
+
+/** ค่าพลังที่อาจมีทศนิยมจากการตีบวก ต้องเห็นว่าเพิ่มจริงทุกขั้น */
+export function amount(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded < 1000 && !Number.isInteger(rounded) ? rounded.toFixed(1) : formatNumber(rounded);
+}
