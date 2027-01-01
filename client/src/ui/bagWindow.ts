@@ -1,4 +1,4 @@
-import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type ShopAction, sellPrice } from "@mmo/shared";
+import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type Job, type ShopAction, sellPrice } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { itemCell, itemDetail } from "./itemView.ts";
@@ -19,6 +19,7 @@ export class BagWindow {
   private confirming = false;
   private askedAt = 0;
   private shopping = false;
+  private job: Job = "sword";
 
   constructor(root: HTMLElement, private readonly act: (action: BagAction) => void, private readonly trade: (action: ShopAction) => void, private readonly onClose: () => void) {
     const close = el("button", { type: "button", ariaLabel: "ปิดกระเป๋า" }, "✕");
@@ -47,6 +48,13 @@ export class BagWindow {
     this.draw();
   }
 
+  /** ชื่อและภาพอาวุธตามอาชีพ */
+  setJob(job: Job): void {
+    if (job === this.job) return;
+    this.job = job;
+    this.draw();
+  }
+
   update(bag: BagEvent): void {
     const same = JSON.stringify(this.bag?.items) === JSON.stringify(bag.items);
     this.bag = bag;
@@ -66,7 +74,7 @@ export class BagWindow {
   private draw(): void {
     const { bag } = this;
     if (!this.isOpen || !bag) return;
-    const cell = (item: Item) => itemCell(item, item.id === this.selected, () => this.select(item.id));
+    const cell = (item: Item) => itemCell(item, this.job, item.id === this.selected, () => this.select(item.id));
     const loose = bag.items.filter((item) => !item.on);
     const worn = (slot: ItemSlot) => bag.items.find((item) => item.on && item.slot === slot);
     const item = bag.items.find((i) => i.id === this.selected);
@@ -77,7 +85,7 @@ export class BagWindow {
       })),
       el("p", { className: "count" }, `ในกระเป๋า ${loose.length} / ${BAG_SIZE}`),
       el("div", { className: "cells" }, ...loose.map(cell), ...Array.from({ length: Math.max(0, BAG_SIZE - loose.length) }, () => el("span", { className: "cell empty" }))),
-      ...(item ? [itemDetail(item, worn(item.slot)), this.actions(item)] : [el("p", { className: "hint" }, "กดที่ของเพื่อดูค่าพลัง")]),
+      ...(item ? [itemDetail(item, this.job, worn(item.slot)), this.actions(item)] : [el("p", { className: "hint" }, "กดที่ของเพื่อดูค่าพลัง")]),
     );
   }
 

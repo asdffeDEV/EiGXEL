@@ -13,7 +13,8 @@ const position = (page: Page) =>
 // ปิดหน้าของเทสต์ก่อนหน้า ไม่อย่างนั้นยังวาดเกมต่อและแย่ง CPU
 test.afterEach(async ({ browser }) => { await Promise.all(browser.contexts().map((context) => context.close())); });
 
-async function enter(browser: Browser, name: string, url = "/"): Promise<Page> {
+/** ตัวละครใหม่เจอหน้าเลือกอาชีพเสมอ choosing = ปล่อยค้างไว้ให้เทสต์เลือกเอง */
+async function enter(browser: Browser, name: string, url = "/", choosing = false): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
   await page.goto(url);
   await page.getByRole("button", { name: "สมัคร" }).click();
@@ -21,6 +22,7 @@ async function enter(browser: Browser, name: string, url = "/"): Promise<Page> {
   await page.getByLabel("รหัสผ่าน").fill("password1");
   await page.getByRole("button", { name: "สมัครและเข้าเกม" }).click();
   await expect.poll(() => position(page)).toBeTruthy();
+  if (!choosing) await page.getByRole("button", { name: "ไว้ทีหลัง" }).click();
   return page;
 }
 async function say(page: Page, text: string) {
@@ -418,4 +420,53 @@ test("กระเป๋าไม่ขายของตำนานจาก�
   await expect(shop!).toContainText("กระเป๋าเต็ม");
   await bag!.locator(".worn button").click();
   await expect(bag!.getByRole("button", { name: "กระเป๋าเต็ม ถอดไม่ได้" })).toBeDisabled();
+});
+
+test("เลือกนักธนู ยิงสไลม์จากระยะไกลจนได้ EXP รีเฟรชแล้วยังเป็นนักธนู", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await enter(browser, "robin", "/", true);
+  const chooser = page.getByRole("region", { name: "เลือกอาชีพ" });
+  const skill = page.getByRole("button", { name: /^1.*ยิงทะลุ/ });
+  // ดับเบิลคลิกต้องยังไม่เลือกให้ เพราะเปลี่ยนเองไม่ได้
+  await chooser.getByRole("button", { name: "เลือกนักธนู" }).dblclick();
+  await page.waitForTimeout(600);
+  await expect(skill).toBeHidden();
+  await chooser.getByRole("button", { name: "ยืนยันเป็นนักธนู" }).click();
+  await expect(chooser).toBeHidden();
+  await expect(skill).toBeVisible();
+  await expect(page.getByRole("button", { name: "เลือกอาชีพ", exact: true })).toBeHidden();
+
+  await goToField(page);
+  await expect.poll(async () => (await fight(page)).monsters.length).toBeGreaterThan(20);
+  const attacking = () => page.evaluate(() => (window as unknown as { __game: { sentAim: { attacking: boolean } } }).__game.sentAim.attacking);
+  await page.keyboard.press("KeyF");
+  const stuck = { x: 0, y: 0, turns: 0 };
+  let farthest = 0;
+  await expect.poll(async () => {
+    const { me, monsters } = await fight(page);
+    if (await attacking()) farthest = Math.max(farthest, Math.min(...monsters.map((m) => Math.hypot(m.x - me.x, m.y - me.y))));
+    else await approach(page, stuck);
+    return me.xp;
+  }, { intervals: [50], timeout: 60_000 }).toBeGreaterThan(0);
+  expect(farthest).toBeGreaterThan(50);
+  await page.reload();
+  await expect(skill).toBeVisible();
+});
+
+test("ยังไม่เลือกอาชีพ: เปิดหน้าเลือกจากแถบบนได้ในเมือง ในทุ่งบอกให้กลับเมือง", async ({ browser }) => {
+  const page = await enter(browser, "later");
+  const chooser = page.getByRole("region", { name: "เลือกอาชีพ" });
+  const open = page.getByRole("button", { name: "เลือกอาชีพ", exact: true });
+  await expect(chooser).toBeHidden();
+  await page.reload();
+  await expect(open).toBeVisible();
+  await expect(chooser).toBeHidden();
+  await open.click();
+  await expect(chooser.getByRole("button", { name: "เลือกนักเวท" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chooser).toBeHidden();
+  await goToField(page);
+  await open.click();
+  await expect(page.getByText("กลับเมืองเพื่อเลือกอาชีพ")).toBeVisible();
+  await expect(chooser).toBeHidden();
 });

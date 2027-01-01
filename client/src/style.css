@@ -130,6 +130,23 @@ kbd { font: inherit; color: var(--ink); }
 .goods small { color: var(--dim); font-size: 12px; }
 .goods button:disabled { cursor: not-allowed; }
 .skill.potion { width: 66px; }
+#ui > .jobs { z-index: 5; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(780px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 10px 16px 14px; }
+.jobs .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 10px; }
+.jobs article { display: grid; grid-template-rows: auto auto auto auto 1fr auto; gap: 6px; padding: 10px 12px 12px; background: var(--field); border: 1px solid #3a3024; }
+.jobs .portrait { justify-self: center; width: 160px; height: 128px; image-rendering: pixelated; }
+.jobs h3, .jobs article p { margin: 0; text-align: center; }
+.jobs h3 { font-size: 17px; color: var(--gold); }
+.jobs ul, .jobs ol { display: grid; gap: 4px; margin: 4px 0; padding: 0; list-style: none; align-content: start; }
+.bars li { display: flex; align-items: center; gap: 4px; }
+.bars span { width: 44px; color: var(--dim); }
+.bars i { flex: 1; height: 7px; background: #2b2530; }
+.bars i.full { background: var(--gold); }
+.jobs ol { font-size: 13px; color: var(--dim); }
+.jobs ol strong { color: var(--ink); }
+.jobs ol small { display: block; font-size: 12px; }
+.jobs footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; }
+.jobs footer p { margin: 0; color: var(--dim); font-size: 13px; }
+.jobs footer button { flex: none; padding: 6px 14px; }
 #ui > .toasts { position: fixed; z-index: 4; left: 50%; bottom: 112px; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; pointer-events: none; }
 .toasts p { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 12px 4px 8px; font-size: 14px; color: var(--tier, var(--ink)); background: #0e0d12e6; border: 1px solid var(--tier, var(--edge)); }
 .toasts img { width: 24px; height: 24px; image-rendering: pixelated; }
@@ -138,3 +155,4 @@ kbd { font: inherit; color: var(--ink); }
 @media (max-width: 900px), (max-height: 620px) { #ui > .minimap { width: 160px; } .minimap p { display: none; } }
 @media (max-width: 560px) { .hud > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+@media (max-width: 700px) { .jobs .cards { grid-template-columns: 1fr; } .jobs .portrait { width: 80px; height: 64px; } }

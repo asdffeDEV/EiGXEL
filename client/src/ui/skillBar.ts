@@ -15,7 +15,7 @@ export class SkillBar {
 
   private job: Job | undefined;
   private readonly autoState = el("small");
-  private readonly auto = el("button", { type: "button", className: "skill auto", title: "ฟันมอนสเตอร์ใกล้ตัวให้เอง" }, el("kbd", {}, "F"), el("span", {}, "ออโต้"), this.autoState);
+  private readonly auto = el("button", { type: "button", className: "skill auto", title: "โจมตีมอนสเตอร์ในระยะให้เอง" }, el("kbd", {}, "F"), el("span", {}, "ออโต้"), this.autoState);
 
   private readonly potionShade = el("i");
   private readonly potionWait = el("b");

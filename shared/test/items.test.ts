@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  BASE_STATS, BONUSES, DROP_CHANCE, type Item, RARITIES, RARITY_ORDER, buyPrice, itemIcon, itemName, playerStats, rollDrop, rollItem, sellPrice, shopStock, withItems,
+  BASE_STATS, BONUSES, DROP_CHANCE, type Item, JOBS, type Job, RARITIES, RARITY_ORDER, buyPrice, itemIcon, itemName, playerStats, rollDrop, rollItem, sellPrice, shopStock, withItems,
 } from "../src/index.ts";
 
 /** ตัวสุ่มมี seed ผลจึงเหมือนเดิมทุกครั้ง */
@@ -94,10 +94,20 @@ it("ซื้อแล้วขายคืนขาดทุนเสมอ แ
 
 it("ชื่อและไอคอนตามเลเวล ตำนานมีแบบของตัวเอง", () => {
   expect([1, 3, 5, 8].map((level) => itemName(item({ level })))).toEqual(["มีดสั้น", "ดาบโค้ง", "ดาบยาว", "ดาบใหญ่"]);
-  expect(new Set(many(3000, 8).concat(many(3000, 2), many(3000, 4), many(3000, 6)).map(itemIcon)).size).toBe(13);
+  expect(new Set(many(3000, 8).concat(many(3000, 2), many(3000, 4), many(3000, 6)).map((drop) => itemIcon(drop))).size).toBe(13);
   expect(itemIcon(item({ slot: "trinket", stats: { hp: 20 } }))).not.toBe(itemIcon(item({ slot: "trinket", stats: { atk: 3 } })));
 });
 
 it("ทุกคนมีฟื้นฟู 0.5% ต่อวินาที", () => {
   expect([BASE_STATS.hpRegen, playerStats(1).hpRegen, playerStats(10).hpRegen]).toEqual([0, 0.005, 0.005]);
+});
+
+it("อาวุธชิ้นเดียวกันชื่อและไอคอนตามอาชีพของคนถือ เกราะกับเครื่องประดับเหมือนกันทุกอาชีพ", () => {
+  const names = (job: Job) => [1, 3, 5, 8].map((level) => itemName(item({ level }), job));
+  expect(names("archer")).toEqual(["ธนูสั้น", "ธนูศึก", "ธนูยาว", "ธนูใหญ่"]);
+  expect(names("mage")).toEqual(["ไม้เท้าตะขอ", "ไม้เท้าเพลิง", "ไม้เท้ากระดูก", "ไม้เท้าตะวัน"]);
+  const legend = item({ rarity: "legendary" });
+  expect(JOBS.map((job) => itemName(legend, job))).toEqual(["ดาบเสี้ยวด้ามทอง", "ธนูสายฟ้า", "ไม้เท้าพงไพร"]);
+  expect(new Set(JOBS.flatMap((job) => [...[1, 3, 5, 8].map((level) => itemIcon(item({ level }), job)), itemIcon(legend, job)])).size).toBe(15);
+  for (const slot of ["armor", "trinket"] as const) expect(new Set(JOBS.map((job) => itemName(item({ slot }), job))).size).toBe(1);
 });
