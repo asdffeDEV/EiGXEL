@@ -70,3 +70,27 @@ it("ฐานข้อมูลจากช่วงที่ 2 อัปเก�
     await db.close();
   }
 });
+
+it("ฐานข้อมูลจากช่วงที่ 3A อัปเกรดแล้วยังไม่มีอาชีพ และโค้ดรุ่นก่อนเซฟได้โดยไม่แตะอาชีพ", async () => {
+  const db = await openMemoryDb();
+  try {
+    await db.query("create table schema_migrations (id integer primary key)");
+    for (const { id, sql } of MIGRATIONS.slice(0, 3)) {
+      for (const statement of sql) await db.query(statement);
+      await db.query("insert into schema_migrations values ($1)", [id]);
+    }
+    await db.query(insert, ["nari"]);
+    await db.query("insert into characters (account_id, x, y, level, xp, gold) values (1, 40, 50, 7, 90, 55)");
+    await migrate(db);
+    const row = () => db.query("select level, xp, gold, potions, job from characters");
+    expect(await row()).toEqual([{ level: 7, xp: 90, gold: 55, potions: 3, job: null }]);
+    await db.query("update characters set job = 'mage'");
+    await db.query(
+      `update characters set zone = $3, x = $4, y = $5, level = $6, xp = $7, hp = $8, mana = $9,
+         gold = $10, potions = $11, items = $12::text::jsonb, updated_at = now()
+       where account_id = $1 and save_token = $2::bigint returning id`, ["1", "0", "town", 1, 2, 8, 0, null, null, 60, 2, "[]"]);
+    expect(await row()).toEqual([{ level: 8, xp: 0, gold: 60, potions: 2, job: "mage" }]);
+  } finally {
+    await db.close();
+  }
+});

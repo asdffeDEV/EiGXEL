@@ -19,6 +19,8 @@ export const Player = schema({
   dead: t.boolean(),
   guarding: t.boolean(),
   wounded: t.boolean(),
+  /** ว่าง = ยังไม่เลือกอาชีพ */
+  job: t.string(),
 }, "Player");
 export type Player = SchemaType<typeof Player>;
 

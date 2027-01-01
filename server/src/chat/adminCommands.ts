@@ -7,17 +7,26 @@ export interface AdminContext {
   actor: SessionUser;
   kick(accountId: string, closeCode: number): void;
   setMuted(accountId: string, until: Date | null): void;
+  /** false = ไม่ออนไลน์ */
+  reclass(name: string): boolean;
+  /** เลเวลหลังได้รับ full = เลเวลเต็มอยู่แล้ว undefined = ไม่ออนไลน์ */
+  giveXp(name: string, amount: number): number | "full" | undefined;
 }
 
-const HELP = "คำสั่ง: /mute ชื่อ [นาที], /unmute ชื่อ, /ban ชื่อ, /unban ชื่อ, /resetpw ชื่อ";
+const HELP = "คำสั่ง: /mute ชื่อ [นาที], /unmute ชื่อ, /ban ชื่อ, /unban ชื่อ, /resetpw ชื่อ, /giveexp ชื่อ จำนวน, /reclass ชื่อ";
+const COMMANDS = ["mute", "unmute", "ban", "unban", "resetpw", "giveexp", "reclass"];
+/** คำสั่งที่ผู้ดูแลใช้กับตัวเองได้ */
+const SELF_COMMANDS = ["giveexp", "reclass"];
+const MAX_GIVE_XP = 100_000;
+const OFFLINE = "ไม่พบผู้เล่นออนไลน์ชื่อนี้";
 const DEFAULT_MUTE_MINUTES = 60;
 const MAX_MUTE_MINUTES = 60 * 24 * 365;
 
 /** คืนข้อความตอบกลับที่แสดงเฉพาะผู้ดูแล */
 export async function runAdminCommand({ name, args }: Command, ctx: AdminContext): Promise<string> {
   const target = args[0];
-  if (!["mute", "unmute", "ban", "unban", "resetpw"].includes(name) || !target) return HELP;
-  if (usernameKey(target) === usernameKey(ctx.actor.username)) return "ใช้คำสั่งนี้กับตัวเองไม่ได้";
+  if (!COMMANDS.includes(name) || !target) return HELP;
+  if (!SELF_COMMANDS.includes(name) && usernameKey(target) === usernameKey(ctx.actor.username)) return "ใช้คำสั่งนี้กับตัวเองไม่ได้";
   try {
     switch (name) {
       case "mute": {
@@ -36,6 +45,15 @@ export async function runAdminCommand({ name, args }: Command, ctx: AdminContext
       case "unban":
         await ctx.accounts.setBanned(target, false);
         return `ยกเลิกการระงับ ${target} แล้ว`;
+      case "giveexp": {
+        const amount = /^\d+$/.test(args[1] ?? "") ? Number(args[1]) : 0;
+        if (amount < 1 || amount > MAX_GIVE_XP) return HELP;
+        const level = ctx.giveXp(target, amount);
+        if (level === undefined) return OFFLINE;
+        return level === "full" ? `${target} เลเวลเต็มแล้ว` : `ให้ EXP ${amount} กับ ${target} แล้ว ตอนนี้เลเวล ${level}`;
+      }
+      case "reclass":
+        return ctx.reclass(target) ? `${target} เลือกอาชีพใหม่ได้แล้ว` : OFFLINE;
       default: {
         const { accountId, password } = await ctx.accounts.resetPassword(target);
         ctx.kick(accountId, CLOSE.REPLACED);

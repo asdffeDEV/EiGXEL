@@ -10,6 +10,8 @@ export type CharacterData = {
   items: readonly Item[];
   /** ของที่รุ่นนี้อ่านไม่ออก เก็บไว้เซฟกลับ */
   unknownItems: readonly unknown[];
+  /** null = ยังไม่เลือก ค่าที่รุ่นนี้ไม่รู้จักเซฟกลับเหมือนเดิม */
+  job: string | null;
 };
 
 export interface CharacterRepo {
@@ -35,7 +37,7 @@ export class PgCharacterRepo implements CharacterRepo {
   async claim(accountId: string): Promise<{ data: CharacterData; token: string }> {
     const [row] = await this.db.query<Omit<CharacterData, "accountId" | "items" | "unknownItems"> & { items: unknown; token: string }>(
       `update characters set save_token = save_token + 1 where account_id = $1
-       returning zone, x, y, level, xp, hp, mana, gold, potions, items, save_token::text as token`, [accountId]);
+       returning zone, x, y, level, xp, hp, mana, gold, potions, items, job, save_token::text as token`, [accountId]);
     if (!row) throw new Error(NOT_FOUND);
     const { token, items, ...data } = row;
     return { data: { accountId, ...data, ...parseItems(items) }, token };
@@ -44,11 +46,11 @@ export class PgCharacterRepo implements CharacterRepo {
   async save(c: CharacterData, token: string): Promise<boolean> {
     const rows = await this.db.query(
       `update characters set zone = $3, x = $4, y = $5, level = $6, xp = $7, hp = $8, mana = $9,
-         gold = $10, potions = $11, items = $12::text::jsonb, updated_at = now()
+         gold = $10, potions = $11, items = $12::text::jsonb, job = $13, updated_at = now()
        where account_id = $1 and save_token = $2::bigint returning id`,
       [c.accountId, token, c.zone, c.x, c.y, c.level, c.xp, c.hp, c.mana, c.gold, c.potions,
         // pg แปลงอาร์เรย์เป็นอาร์เรย์ของ PostgreSQL ไม่ใช่ JSON จึงต้องส่งเป็นข้อความ
-        JSON.stringify([...c.items, ...c.unknownItems])]);
+        JSON.stringify([...c.items, ...c.unknownItems]), c.job]);
     return rows.length > 0;
   }
 }

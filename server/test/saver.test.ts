@@ -5,7 +5,7 @@ import { CharacterSaver } from "../src/characters/saver.ts";
 import { Accounts } from "../src/auth/accounts.ts";
 import { useTestDb } from "./testDb.ts";
 
-const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [] });
+const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [], job: null });
 
 /** ต้องโหลดก่อนจึงมีสิทธิ์เซฟ */
 async function loaded(repo: ReturnType<typeof fakeRepo>) {
@@ -108,9 +108,9 @@ it("เซฟลงฐานข้อมูลแล้วโหลดกลั�
   const accountId = await signUp();
   const repo = new PgCharacterRepo(t.db);
   const { data, token } = await repo.claim(accountId);
-  expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [] });
+  expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [], job: null });
   const next: CharacterData = {
-    accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12, gold: 340, potions: 7, items: [sword, { ...sword, id: "b", slot: "armor", on: false }], unknownItems: [],
+    accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12, gold: 340, potions: 7, items: [sword, { ...sword, id: "b", slot: "armor", on: false }], unknownItems: [], job: "archer",
   };
   expect(await repo.save(next, token)).toBe(true);
   expect((await repo.claim(accountId)).data).toEqual(next);
@@ -146,4 +146,14 @@ it("ของที่รุ่นนี้ไม่รู้จักไม่�
   expect(data).toMatchObject({ items: [sword], unknownItems: strange });
   await repo.save({ ...data, items: [] }, token);
   expect(await t.db.query("select items from characters")).toEqual([{ items: strange }]);
+});
+
+it("อาชีพที่รุ่นนี้ไม่รู้จักเซฟกลับเหมือนเดิม", async () => {
+  const accountId = await signUp();
+  await t.db.query("update characters set job = 'ninja'");
+  const repo = new PgCharacterRepo(t.db);
+  const { data, token } = await repo.claim(accountId);
+  expect(data.job).toBe("ninja");
+  await repo.save({ ...data, level: 2 }, token);
+  expect(await t.db.query("select level, job from characters")).toEqual([{ level: 2, job: "ninja" }]);
 });

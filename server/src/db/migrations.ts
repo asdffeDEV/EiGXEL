@@ -50,4 +50,9 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
         add column items jsonb not null default '[]'`,
     ],
   },
+  {
+    id: 4,
+    // null = ยังไม่เลือกอาชีพ โค้ดรุ่นก่อนไม่แตะคอลัมน์นี้
+    sql: [`alter table characters add column job text`],
+  },
 ];

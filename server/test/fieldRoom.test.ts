@@ -218,3 +218,26 @@ it("ตายแล้วทองลด 5% ครั้งเดียว ข�
   town.send("sync", {});
   await vi.waitFor(() => expect(bags[0]).toMatchObject({ gold: 190, stats: { atk: playerStats(1).atk + 9 } }));
 }, 15_000);
+
+it("เลือกอาชีพในทุ่งไม่ได้", async () => {
+  const { room } = await enterField("nari");
+  room.send("job", { job: "mage" });
+  room.send("move", { seq: 1, dx: 1, dy: 0 });
+  await vi.waitFor(() => expect(me(room).lastSeq).toBe(1));
+  expect(me(room).job).toBe("");
+});
+
+it("นักเวทเลเวล 3 วาร์ป 80 หน่วยในก้าวเดียว ส่งซ้ำทันทีไม่วาร์ปอีก", async () => {
+  const { token, accountId } = await game.signUp("nari");
+  await game.t.db.query("update characters set zone = 'field', x = $2, y = $3, level = 3, job = 'mage' where account_id = $1", [accountId, MEADOW.x, MEADOW.y]);
+  const room = await game.join(token);
+  const { fighter } = serverSeat(room);
+  field().combat.monsters.clear();
+  room.send("move", { seq: 1, dx: 0, dy: 0, dash: 0 });
+  await vi.waitFor(() => expect(me(room).lastSeq).toBe(1));
+  expect(me(room).x).toBe(MEADOW.x + 80);
+  expect(fighter.mana).toBeLessThan(fighter.stats.mana - 15);
+  room.send("move", { seq: 2, dx: 0, dy: 0, dash: 0 });
+  await vi.waitFor(() => expect(me(room).lastSeq).toBe(2));
+  expect(me(room).x).toBe(MEADOW.x + 80);
+});
