@@ -21,7 +21,7 @@ export class JobWindow {
     const later = el("button", { type: "button" }, "ไว้ทีหลัง");
     close.onclick = later.onclick = () => this.close();
     this.buttons = Object.fromEntries(JOBS.map((job) => {
-      const button = el("button", { type: "button", className: "primary" });
+      const button = el("button", { type: "button" });
       button.onclick = () => this.press(job);
       return [job, button];
     })) as Record<Job, HTMLButtonElement>;
@@ -65,6 +65,7 @@ export class JobWindow {
     for (const each of JOBS) {
       const { name } = JOB_INFO[each];
       this.buttons[each].textContent = each === job ? `ยืนยันเป็น${name}` : "เลือก";
+      this.buttons[each].className = each === job ? "primary" : "";
       this.buttons[each].ariaLabel = each === job ? `ยืนยันเป็น${name}` : `เลือก${name}`;
     }
   }
