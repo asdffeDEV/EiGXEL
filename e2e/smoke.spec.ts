@@ -163,7 +163,7 @@ async function walk(page: Page, key: "KeyW" | "KeyA" | "KeyS" | "KeyD", limit: n
 }
 async function goToField(page: Page) {
   await walk(page, "KeyA", 352);
-  await walk(page, "KeyW", 336);
+  await walk(page, "KeyW", 342); // ระหว่างคบไฟสองต้น เผื่อเดินเลยตอนเครื่องช้า
   await walk(page, "KeyA", 156);
   await walk(page, "KeyW", 215);
   await page.keyboard.press("KeyE");

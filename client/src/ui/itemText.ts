@@ -30,7 +30,15 @@ export const itemTitle = (item: Named): string => `${itemName(item)} Lv.${item.l
 
 export interface LootText { text: string; item?: Item; rarity?: Rarity }
 
-/** ป้ายที่ควรขึ้นเมื่อได้ของ ทองจากมอนสเตอร์ไม่ขึ้นป้ายเพราะถี่เกินไป */
+/** ตัวเลขที่ลอยตรงจุดที่มอนสเตอร์ตาย */
+export function gainText({ gold, xp = 0 }: LootEvent): { text: string; style: "xp" | "gold" }[] {
+  return [
+    ...(xp > 0 ? [{ text: `+${formatNumber(xp)} EXP`, style: "xp" as const }] : []),
+    ...(gold > 0 ? [{ text: `+${formatNumber(gold)} ทอง`, style: "gold" as const }] : []),
+  ];
+}
+
+/** ป้ายที่ควรขึ้นเมื่อได้ของ ทองจากมอนสเตอร์ลอยเป็นตัวเลขแทน เพราะถี่เกินไป */
 export function lootText({ gold, item, sold }: LootEvent): LootText[] {
   const lines: LootText[] = [];
   if (gold < 0) lines.push({ text: `ล้มลง เสียทอง ${formatNumber(-gold)}` });

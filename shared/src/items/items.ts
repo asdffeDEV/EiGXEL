@@ -29,7 +29,7 @@ export const BAG_SIZE = 24;
 export const MAX_POTIONS = 20;
 export const DROP_CHANCE = 0.12;
 /** heal เป็นสัดส่วนของ HP สูงสุด */
-export const POTION = { price: 30, heal: 0.4, cooldownMs: 8000 };
+export const POTION = { price: 30, heal: 0.4, cooldownMs: 15_000 };
 export const DEATH_GOLD_LOSS = 0.05;
 
 export const goldForKill = (monsterLevel: number): number => monsterLevel;

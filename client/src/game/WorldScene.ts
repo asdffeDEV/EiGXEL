@@ -1,9 +1,10 @@
 import {
-  BASIC_ATTACK, type FxEvent, GATE_RANGE, type GameMap, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf,
+  BASIC_ATTACK, type FxEvent, GATE_RANGE, type GameMap, type HealEvent, type LootEvent, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf,
 } from "@mmo/shared";
 import * as Phaser from "phaser";
 import type { GameRoom, PlayerView } from "../net/connection.ts";
 import { formatNumber } from "../ui/format.ts";
+import { gainText } from "../ui/itemText.ts";
 import type { Aim } from "./aim.ts";
 import type { AutoAttack } from "./autoAttack.ts";
 import { Atmosphere } from "./Atmosphere.ts";
@@ -268,6 +269,18 @@ export class WorldScene extends Phaser.Scene {
     const at: Vec = this.predictor?.renderPosition(this.accumulator / TICK_MS) ?? this.me ?? { x: 0, y: 0 };
     const camera = { width: this.scale.width, height: this.scale.height, zoom: this.cameras.main.zoom };
     return this.aim.angleFrom({ x: at.x, y: at.y - CHEST }, at, camera, this.map);
+  }
+
+  /** EXP และทองลอยตรงจุดที่มอนสเตอร์ตาย */
+  showGain(loot: LootEvent): void {
+    gainText(loot).forEach(({ text, style }, line) => {
+      if (loot.at) this.floating.show(text, style, { x: loot.at.x, y: loot.at.y + line * 10 }, performance.now(), this.textResolution());
+    });
+  }
+
+  showHeal({ amount }: HealEvent): void {
+    const avatar = this.avatars.get(this.room?.sessionId ?? "");
+    if (avatar) this.floating.show(`+${formatNumber(amount)}`, "heal", { x: avatar.x + 16, y: avatar.y - 12 }, performance.now(), this.textResolution());
   }
 
   /** แสดงผลที่เซิร์ฟเวอร์ตัดสินแล้ว */

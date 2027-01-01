@@ -1,4 +1,4 @@
-import { type FxEvent, type GameMap, type Item, LEASH, MONSTERS, TILE, ZONES, buildMap, distance, isBlocked, playerStats, WOUND, xpForKill } from "@mmo/shared";
+import { type FxEvent, type GameMap, type Item, LEASH, MAX_LEVEL, MONSTERS, TILE, ZONES, buildMap, distance, isBlocked, playerStats, WOUND, xpForKill } from "@mmo/shared";
 import { describe, expect, it } from "vitest";
 import { Bag } from "../src/characters/Bag.ts";
 import { FieldCombat } from "../src/combat/FieldCombat.ts";
@@ -278,14 +278,14 @@ describe("ของและการฟื้นฟู", () => {
     expect(me.hp).toBe(50);
   });
 
-  it("ยาฟื้น 40% ติดคูลดาวน์ 8 วินาที HP เต็มหรือตายไม่เสียขวด", () => {
+  it("ยาฟื้น 40% ติดคูลดาวน์ 15 วินาที HP เต็มหรือตายไม่เสียขวด", () => {
     const game = setup(arena([]));
     const me = game.add("a", 100, 100, 5, bagWith());
     expect(me.drinkPotion(game.now)).toBe(false);
     me.hp = 10;
     expect(me.drinkPotion(game.now)).toBe(true);
     expect(me.hp).toBe(90);
-    expect([me.drinkPotion(game.now + 7999), me.drinkPotion(game.now + 8000)]).toEqual([false, true]);
+    expect([me.drinkPotion(game.now + 14_999), me.drinkPotion(game.now + 15_000)]).toEqual([false, true]);
     me.dead = true;
     me.hp = 0;
     expect(me.drinkPotion(game.now + 99_000)).toBe(false);
@@ -356,6 +356,22 @@ describe("ของและการฟื้นฟู", () => {
     expect([after("goblin", false), after("goblin", true), after("wolf", false), after("slime", false)]).toEqual([true, false, false, false]);
   });
 
+  it("ยอดฟื้นที่แสดงคือยอดจริงหลังหักแผล รวมเศษจนครบ 1 และไม่รวมฟื้นฟูตามเวลา", () => {
+    const me = setup(arena([])).add("a", 100, 100, 5, bagWith(worn("weapon", { lifesteal: 0.03 })));
+    me.hp = 50;
+    expect([1, 2, 3, 4].map(() => { me.drain(10, false, 1000); return me.takeHealed(); })).toEqual([0, 0, 0, 1]);
+    me.update(1000);
+    expect(me.takeHealed()).toBe(0);
+    me.wound(1000);
+    me.drinkPotion(1000);
+    expect(me.takeHealed()).toBe(48);
+    me.hp = me.stats.hp - 5;
+    me.drinkPotion(99_000);
+    expect(me.takeHealed()).toBe(5);
+    me.drain(100, false, 99_000);
+    expect(me.takeHealed()).toBe(0);
+  });
+
   it("อัปเลเวลขณะติดแผลฉกรรจ์ยังได้ HP เต็ม", () => {
     const me = setup(arena([])).add("a", 100, 100, 1);
     me.hp = 5;
@@ -389,7 +405,56 @@ describe("รางวัล", () => {
     game.run(TICK);
     expect([a, b, c].map((f) => f!.bag.gold)).toEqual([8, 8, 0]);
     expect([a, b, c].map((f) => f!.bag.items.length)).toEqual([1, 0, 0]);
-    expect(a!.loot).toEqual([{ gold: 8, item: a!.bag.items[0], sold: undefined }]);
-    expect([b!.loot, c!.loot]).toEqual([[{ gold: 8, item: undefined, sold: undefined }], []]);
+    const shared = { gold: 8, xp: xpForKill(8), at: { x: monster.x, y: monster.y } };
+    expect(a!.loot).toEqual([{ ...shared, item: a!.bag.items[0] }]);
+    expect([b!.loot, c!.loot]).toEqual([[shared], []]);
+  });
+
+  it("เลเวลเต็มแล้วไม่บอกว่าได้ EXP", () => {
+    const game = setup(arena(spawn("slime", 1)));
+    const { monster } = game;
+    const me = game.add("a", monster.x, monster.y + 200, MAX_LEVEL);
+    monster.damageBy.set(me.accountId, 99);
+    monster.hp = 0;
+    game.run(TICK);
+    expect(me.loot).toMatchObject([{ gold: 1, xp: 0 }]);
+  });
+});
+
+describe("ฝูง", () => {
+  /** ตัวแรกอยู่ที่เดิม ตัวอื่นห่างจากตัวแรกตามที่ขอ ผู้เล่นอยู่นอกระยะเห็นแต่ตีตัวแรกโดน */
+  const pack = (kind: "slime" | "wolf" | "goblin", ...away: number[]) => {
+    const game = setup(arena(spawn(kind, MONSTERS[kind].levels[0], away.length + 1)));
+    const all = [...game.combat.monsters.values()];
+    all.slice(1).forEach((m, i) => { m.x = all[0]!.x + away[i]!; m.y = all[0]!.y; });
+    const me = game.add("a", all[0]!.x - 20, all[0]!.y);
+    me.online = false;
+    return { game, all, me };
+  };
+  const awake = (kind: "slime" | "wolf" | "goblin", ...away: number[]) => {
+    const { game, all, me } = pack(kind, ...away);
+    me.online = me.attacking = true;
+    // ปลายทางเดียวคือการตี ไม่ใช่การมองเห็น
+    const aggro = MONSTERS[kind].aggro;
+    MONSTERS[kind].aggro = 0;
+    try { game.run(TICK, () => facingTo(me, all[0]!)); } finally { MONSTERS[kind].aggro = aggro; }
+    return all.map((m) => m.busy);
+  };
+
+  it("ตีหมาป่าหรือก็อบลินแล้วพวกเดียวกันในระยะ 90 มาช่วย ไกลกว่านั้นไม่มา สไลม์ไม่ช่วยกัน", () => {
+    expect(awake("wolf", 80, 110)).toEqual([true, true, false]);
+    expect(awake("goblin", 80, 110)).toEqual([true, true, false]);
+    expect(awake("slime", 30)).toEqual([true, false]);
+  });
+
+  it("ตัวที่มาช่วยไม่เรียกต่อ จึงไม่ลากมาทั้งทุ่ง", () => {
+    const { game, all, me } = pack("wolf", 80, 160);
+    all[1]!.provoke(me);
+    all[1]!.calledHelp = true;
+    Object.assign(me, { x: all[1]!.x - 15, y: all[1]!.y, online: true, attacking: true });
+    const aggro = MONSTERS.wolf.aggro;
+    MONSTERS.wolf.aggro = 0;
+    try { game.run(TICK, () => facingTo(me, all[1]!)); } finally { MONSTERS.wolf.aggro = aggro; }
+    expect(all[2]!.busy).toBe(false);
   });
 });

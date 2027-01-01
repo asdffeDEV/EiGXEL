@@ -1,7 +1,7 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import {
-  type BagEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
+  type BagEvent, type HealEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
   TOWN, ZONES, type ZoneId, distance, isBlocked,
 } from "@mmo/shared";
 import { z } from "zod";
@@ -345,6 +345,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
   private sendBag(seat: Seat): void {
     const { fighter: { bag: { gold, potions, items }, stats }, sentBag, client } = seat;
     for (const event of seat.fighter.loot.splice(0)) if (sentBag !== undefined) client.send("loot", event);
+    const amount = seat.fighter.takeHealed();
+    if (amount > 0 && sentBag !== undefined) client.send("heal", { amount } satisfies HealEvent);
     if (sentBag === undefined) return;
     if (sentBag && sentBag.gold === gold && sentBag.potions === potions && sentBag.items === items && sentBag.stats === stats) return;
     client.send("bag", (seat.sentBag = { gold, potions, items, stats }) satisfies BagEvent);

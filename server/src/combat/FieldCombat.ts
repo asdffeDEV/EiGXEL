@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
+  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, MAX_LEVEL, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { Monster } from "./Monster.ts";
@@ -101,7 +101,19 @@ export class FieldCombat {
     fighter.drain(dealt, area, now);
     monster.damageBy.set(fighter.accountId, (monster.damageBy.get(fighter.accountId) ?? 0) + amount);
     monster.provoke(fighter);
+    this.callHelp(monster, fighter);
     this.events.push({ t: "hit", from: fighter.id, to: monster.id, kind, amount });
+  }
+
+  private callHelp(monster: Monster, against: Fighter): void {
+    const { pack } = monster.def;
+    if (!pack || monster.calledHelp) return;
+    monster.calledHelp = true;
+    for (const other of this.monsters.values()) {
+      if (other.kind !== monster.kind || other.busy || !other.hittable || distance(other, monster) > pack) continue;
+      other.calledHelp = true;
+      other.provoke(against);
+    }
   }
 
   private kill(monster: Monster, now: number, fighters: Fighter[]): void {
@@ -113,8 +125,9 @@ export class FieldCombat {
       const gold = goldForKill(monster.level);
       const item = rollDrop(monster.level, this.random, randomUUID);
       fighter.bag.earn(gold);
-      fighter.loot.push({ gold, item, sold: item && fighter.bag.add(item).sold });
-      if (fighter.gainXp(xpForKill(monster.level))) this.events.push({ t: "level", id: fighter.id, level: fighter.level });
+      const xp = fighter.level < MAX_LEVEL ? xpForKill(monster.level) : 0;
+      fighter.loot.push({ gold, xp, at: { x: monster.x, y: monster.y }, item, sold: item && fighter.bag.add(item).sold });
+      if (fighter.gainXp(xp)) this.events.push({ t: "level", id: fighter.id, level: fighter.level });
     }
   }
 

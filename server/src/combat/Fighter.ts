@@ -47,6 +47,8 @@ export class Fighter {
   private potionReadyAt = 0;
   /** ยอดดูดเลือดในหนึ่งวินาทีล่าสุด */
   private drained: { at: number; amount: number }[] = [];
+  /** ยอดฟื้นจากดูดเลือดและยาที่ยังไม่ได้บอกเจ้าของ */
+  private healed = 0;
   private dash = { left: 0, angle: 0 };
 
   constructor({ id, accountId, x, y, level, xp, hp, mana }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
@@ -152,8 +154,18 @@ export class Fighter {
   }
 
   /** ทางเดียวที่ HP ฟื้นระหว่างเล่น แผลฉกรรจ์จึงลดได้ครบทุกทาง */
-  heal(amount: number, now: number): void {
-    if (!this.dead) this.hp = Math.min(this.stats.hp, this.hp + amount * (now < this.woundedUntil ? WOUND.healing : 1));
+  private heal(amount: number, now: number): number {
+    if (this.dead) return 0;
+    const before = this.hp;
+    this.hp = Math.min(this.stats.hp, before + amount * (now < this.woundedUntil ? WOUND.healing : 1));
+    return this.hp - before;
+  }
+
+  /** ยอดเต็มหน่วยที่ควรแสดง เศษเก็บไว้รวมครั้งหน้า */
+  takeHealed(): number {
+    const whole = Math.floor(this.healed + 1e-6); // เผื่อเศษจากการบวกทศนิยม
+    this.healed = Math.max(0, this.healed - whole);
+    return whole;
   }
 
   /** dealt คือ HP ที่มอนสเตอร์เสียจริง */
@@ -163,13 +175,13 @@ export class Fighter {
     const healedThisSecond = this.drained.reduce((sum, { amount }) => sum + amount, 0);
     const amount = lifestealHeal(dealt, this.stats, { area, healedThisSecond });
     this.drained.push({ at: now, amount });
-    this.heal(amount, now);
+    this.healed += this.heal(amount, now);
   }
 
   drinkPotion(now: number): boolean {
     if (this.dead || !this.online || this.hp >= this.stats.hp || now < this.potionReadyAt || !this.bag.takePotion()) return false;
     this.potionReadyAt = now + POTION.cooldownMs;
-    this.heal(this.stats.hp * POTION.heal, now);
+    this.healed += this.heal(this.stats.hp * POTION.heal, now);
     return true;
   }
 
