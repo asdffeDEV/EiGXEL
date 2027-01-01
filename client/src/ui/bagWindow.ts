@@ -1,4 +1,4 @@
-import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type Job, type ShopAction, canWear, sellPrice } from "@mmo/shared";
+import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type Job, type ShopAction, canWear, isPrecious, sellPrice } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { itemCell, itemDetail } from "./itemView.ts";
@@ -96,7 +96,7 @@ export class BagWindow {
     wear.onclick = () => this.act({ do: item.on ? "unequip" : "equip", id: item.id });
     const row = el("div", { className: "actions" }, wear);
     if (this.shopping && !item.on) {
-      const precious = item.rarity === "rare" || item.rarity === "legendary";
+      const precious = isPrecious(item);
       const price = `${formatNumber(sellPrice(item))} ทอง`;
       const sell = el("button", { type: "button" }, this.confirming ? `กดอีกครั้งเพื่อขาย ${price}` : `ขาย ${price}`);
       sell.onclick = () => {

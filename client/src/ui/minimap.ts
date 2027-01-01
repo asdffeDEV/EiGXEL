@@ -45,7 +45,7 @@ export class Minimap {
       paint.fillRect(...at);
       paint.strokeRect(...at);
     }
-    for (const [spot, color] of [[map.shop, "#f29ad0"], [map.altar, "#b88cff"]] as const) {
+    for (const [spot, color] of [[map.shop, "#f29ad0"], [map.altar, "#b88cff"], [map.anvil, "#ff9e6b"]] as const) {
       if (!spot) continue;
       const [x, y] = place(spot);
       paint.fillStyle = color;
@@ -58,7 +58,7 @@ export class Minimap {
       paint.stroke();
     }
     Object.assign(this.canvas, { width, height });
-    this.legend.replaceChildren(...legendOf(map).map(({ kind, text }) => el("span", { className: kind }, text)), ...(map.shop ? [el("span", { className: "shopkeeper" }, "พ่อค้า")] : []), ...(map.altar ? [el("span", { className: "altar" }, "แท่นตื่นพลัง")] : []));
+    this.legend.replaceChildren(...legendOf(map).map(({ kind, text }) => el("span", { className: kind }, text)), ...(map.shop ? [el("span", { className: "shopkeeper" }, "พ่อค้า")] : []), ...(map.altar ? [el("span", { className: "altar" }, "แท่นตื่นพลัง")] : []), ...(map.anvil ? [el("span", { className: "anvil" }, "ทั่งตีบวก")] : []));
   }
 
   draw({ players, monsters }: ZoneView, myId: string, now: number): void {

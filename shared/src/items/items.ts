@@ -1,5 +1,6 @@
 import type { Job } from "../combat/jobs.ts";
 import type { Stats } from "../combat/stats.ts";
+import { upgradedStats } from "./upgrade.ts";
 
 export const ITEM_SLOTS = ["weapon", "armor", "trinket"] as const;
 export type ItemSlot = (typeof ITEM_SLOTS)[number];
@@ -13,7 +14,12 @@ export interface Item {
   job?: Job;
   level: number;
   rarity: Rarity;
+  /** ค่าตอนได้มา ยังไม่รวมขั้นบวก */
   stats: Partial<Stats>;
+  /** ขั้นบวก ไม่มี = 0 */
+  plus?: number;
+  /** ครั้งที่พลาดติดกันในขั้นถัดไป ไม่มี = 0 */
+  fails?: number;
   /** ใส่อยู่ แต่ละช่องใส่ได้หนึ่งชิ้น */
   on: boolean;
 }
@@ -46,8 +52,8 @@ export const canWear = ({ job }: Pick<Item, "job">, wearer: Job): boolean => job
 /** บวกค่าของชิ้นที่ใส่อยู่ */
 export function withItems(base: Stats, items: readonly Item[]): Stats {
   const total = { ...base };
-  for (const { on, stats } of items) {
-    if (on) for (const [stat, value] of Object.entries(stats) as [keyof Stats, number][]) total[stat] += value;
+  for (const item of items) {
+    if (item.on) for (const [stat, value] of Object.entries(upgradedStats(item)) as [keyof Stats, number][]) total[stat] += value;
   }
   return total;
 }

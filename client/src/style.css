@@ -91,6 +91,7 @@ kbd { font: inherit; color: var(--ink); }
 .minimap .wolf { color: #ffb04a; } .minimap .wolf::before { content: "◆ "; }
 .minimap .shopkeeper { color: #f29ad0; } .minimap .shopkeeper::before { content: "◆ "; }
 .minimap .altar { color: #b88cff; } .minimap .altar::before { content: "◆ "; }
+.minimap .anvil { color: #ff9e6b; } .minimap .anvil::before { content: "◆ "; }
 .minimap .goblin { color: #ff6b5e; } .minimap .goblin::before { content: "▲ "; }
 #ui > .stats { position: fixed; z-index: 2; top: 104px; left: 12px; width: 230px; padding: 8px 12px 12px; background: #0e0d12f2; border: 1px solid var(--edge); font-size: 14px; pointer-events: none; }
 .stats header { display: flex; align-items: center; justify-content: space-between; }
@@ -118,6 +119,8 @@ kbd { font: inherit; color: var(--ink); }
 .cell.empty { border-color: #3a3024; }
 .cell[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 0; }
 .cell.unfit img { opacity: 0.4; }
+.cell { position: relative; }
+.cell small { position: absolute; right: 1px; bottom: 0; font-size: 11px; line-height: 1; color: var(--gold); text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
 .item-detail .owner { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 .item-detail .owner.unfit { color: var(--bad); }
 .item-detail h3 { margin: 10px 0 6px; font-size: 15px; color: var(--tier); }
@@ -160,6 +163,11 @@ kbd { font: inherit; color: var(--ink); }
 @media (max-width: 560px) { .hud > span { display: none; } }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
 #ui > .awaken { z-index: 4; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); max-height: calc(100vh - 24px); padding: 10px 16px 14px; }
+#ui > .upgrade { z-index: 4; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 322px; max-height: calc(100vh - 24px); }
+.upgrade .go { width: 100%; padding: 9px; }
+.upgrade .outcome { min-height: 24px; margin: 8px 0; font-weight: 600; }
+.upgrade .result { margin: 0; }
+.upgrade .chance { color: var(--gold); }
 .awaken dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 10px 0; }
 .awaken dt { color: var(--gold); } .awaken dd { margin: 0; }
 .awaken .choices { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }

@@ -602,9 +602,23 @@
  },
  {
   "files": [
+   "mistkeep/anvil.png",
+   "mistkeep/forge.png"
+  ],
+  "pack": "[LPC] Blacksmith",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://opengameart.org/content/lpc-blacksmith",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ตัดเฉพาะทั่งกับเตา และลดความสดของสี"
+ },
+ {
+  "files": [
    "login.png"
   ],
-  "pack": "ภาพหน้าล็อกอิน: LPC Base Assets, LPC Base Assets (castle floors), LPC Base Assets (castle lights), LPC Castle Mega-Pack, LPC Grave Markers Rework, Statues & Fountains Collection",
+  "pack": "ภาพหน้าล็อกอิน: LPC Base Assets, LPC Base Assets (castle floors), LPC Base Assets (castle lights), LPC Castle Mega-Pack, LPC Grave Markers Rework, Statues & Fountains Collection, [LPC] Blacksmith",
   "authors": [
    "ak-blanc",
    "Barbara Rivera",

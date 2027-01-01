@@ -1,4 +1,4 @@
-import { BAG_SIZE, type BagEvent, type Job, MAX_POTIONS, POTION, type ShopAction, buyPrice, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
+import { BAG_SIZE, type BagEvent, type Job, MAX_POTIONS, POTION, type ShopAction, buyPrice, isJunk, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { statSummary } from "./itemText.ts";
@@ -59,7 +59,7 @@ export class ShopWindow {
       return node;
     };
     const potions = (count: 1 | 5) => button(`${count} ขวด`, bag.gold >= POTION.price * count && bag.potions + count <= MAX_POTIONS, { do: "buyPotions", count }, `ซื้อยา ${count} ขวด ${POTION.price * count} ทอง`);
-    const junk = bag.items.filter((item) => !item.on && item.rarity === "common");
+    const junk = bag.items.filter(isJunk);
     const total = junk.reduce((sum, item) => sum + sellPrice(item), 0);
     const full = bag.items.filter((item) => !item.on).length >= BAG_SIZE;
     this.body.replaceChildren(

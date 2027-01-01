@@ -377,6 +377,13 @@ credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png
         "Zachariah Husiar (Zabin)", "Clint Bellanger"],
        "https://opengameart.org/content/statues-fountains-collection", SA, "ลดความสดของสี")
 
+smithy = image(zipfile.ZipFile(io.BytesIO(fetch(OGA + "lpc-blacksmith.zip"))).read("lpc-blacksmith/blacksmith-smelter.png"))
+forge = Image.new("RGBA", (192, 128))
+for i in range(3):
+    forge.alpha_composite(smithy.crop((64 * (i + 1), 0, 64 * (i + 2), 128)), (64 * i, 0))
+credit([save(smithy.crop((320, 416, 384, 448)), "mistkeep/anvil.png"), save(forge, "mistkeep/forge.png")], "[LPC] Blacksmith", ["bluecarrot16"],
+       "https://opengameart.org/content/lpc-blacksmith", "OGA-BY 3.0", "ตัดเฉพาะทั่งกับเตา และลดความสดของสี")
+
 # login.png คือภาพถ่ายฉากปราสาทในเกม ถ่ายใหม่เมื่อฉากเปลี่ยน
 scene = [c for c in credits if c["files"][0].startswith("mistkeep")]
 credit(["login.png"], "ภาพหน้าล็อกอิน: " + ", ".join(c["pack"] for c in scene),

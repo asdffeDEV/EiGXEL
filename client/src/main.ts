@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type HealEvent, type Points, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId, jobOf } from "@mmo/shared";
+import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type HealEvent, type Points, type LootEvent, POTION, type ShopAction, type SkillSlot, type UpgradeEvent, ZONES, type ZoneId, jobOf } from "@mmo/shared";
 import { Aim } from "./game/aim.ts";
 import { AutoAttack } from "./game/autoAttack.ts";
 import { Keyboard } from "./game/keyboard.ts";
@@ -24,6 +24,7 @@ import { SkillBar } from "./ui/skillBar.ts";
 import { StatsWindow } from "./ui/statsWindow.ts";
 import { StatusBar } from "./ui/statusBar.ts";
 import { Toasts } from "./ui/toasts.ts";
+import { UpgradeWindow } from "./ui/upgradeWindow.ts";
 
 document.title = GAME_NAME;
 const ui = document.querySelector<HTMLElement>("#ui")!;
@@ -80,6 +81,7 @@ async function main() {
   });
   const jobs = new JobWindow(ui, username, (job) => currentRoom?.send("job", { job }));
   const awakening = new AwakenWindow(ui, (job) => currentRoom?.send("awaken", { job }), (action) => currentRoom?.send("points", action));
+  const anvil = new UpgradeWindow(ui, (action) => currentRoom?.send("upgrade", action));
   const minimap = new Minimap(ui);
   const stats = new StatsWindow(ui);
   const act = (action: BagAction) => currentRoom?.send("item", action);
@@ -108,6 +110,12 @@ async function main() {
     bag.close();
     awakening.open();
   };
+  const toggleAnvil = () => {
+    if (anvil.isOpen) return anvil.close();
+    stats.close();
+    bag.close();
+    anvil.open();
+  };
   const NO_POINTS: Points = {};
   let owned: BagEvent | undefined;
   let potionReadyAt = 0;
@@ -120,16 +128,17 @@ async function main() {
     if (owned) skillBar.setPotion(owned.potions, Math.max(0, potionReadyAt - performance.now()));
     if (shop.isOpen && !scene.nearShop) shop.close();
     if (awakening.isOpen && !scene.nearAltar) awakening.close();
+    if (anvil.isOpen && !scene.nearAnvil) anvil.close();
   }, 50);
   setInterval(() => { if (currentRoom?.state?.players) minimap.draw(currentRoom.state, currentRoom.sessionId, performance.now()); }, 200);
   keyboard.onPress((key) => {
-    if (key === "KeyE") { if (scene.nearShop) toggleShop(); else if (scene.nearAltar) toggleAltar(); else currentRoom?.send("use", {}); }
+    if (key === "KeyE") { if (scene.nearShop) toggleShop(); else if (scene.nearAltar) toggleAltar(); else if (scene.nearAnvil) toggleAnvil(); else currentRoom?.send("use", {}); }
     else if (key === "KeyF") auto.toggle();
     else if (key === "KeyC") toggleStats();
     else if (key === "KeyI") toggleBag();
     else if (key === "KeyQ") act({ do: "drink" });
     else if (key === "KeyM") minimap.toggle();
-    else if (key === "Escape") (jobs.isOpen ? jobs : awakening.isOpen ? awakening : shop.isOpen ? shop : bag.isOpen ? bag : stats).close();
+    else if (key === "Escape") (jobs.isOpen ? jobs : awakening.isOpen ? awakening : anvil.isOpen ? anvil : shop.isOpen ? shop : bag.isOpen ? bag : stats).close();
     else scene.useSkill(Number(key.slice(-1)) as SkillSlot);
   });
   connection.onRoom((room) => {
@@ -145,12 +154,14 @@ async function main() {
       hud.setGold(next.gold);
       bag.update(next);
       shop.update(next);
+      anvil.update(next);
       if (me) {
         stats.update(me, next.stats);
         awakening.update(me, next.points);
       }
     });
     room.onMessage("loot", (event: LootEvent) => { toasts.show(event, jobOf(me?.job ?? null)); scene.showGain(event); });
+    room.onMessage("upgraded", (event: UpgradeEvent) => anvil.finish(event));
     room.onMessage("heal", (event: HealEvent) => scene.showHeal(event));
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
     room.onStateChange((state) => {
@@ -163,6 +174,7 @@ async function main() {
       shop.setLevel(me.level);
       bag.setJob(jobOf(me.job));
       shop.setJob(jobOf(me.job));
+      anvil.setJob(jobOf(me.job));
       hud.setUnchosen(me.job === "");
       jobs.update(me.job === "", room.name === "town");
     });

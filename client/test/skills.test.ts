@@ -106,3 +106,10 @@ it("แต้มลดคูลดาวน์ท่าพุ่งที่เ�
   skills.setJob("mage");
   expect([1, 2, 3].map((slot) => skills.remaining(slot as 1, 0))).toEqual([0, 0, 0]);
 });
+
+it("ล้างคูลดาวน์ทุกช่องได้โดยไม่เปลี่ยนอาชีพ", () => {
+  const skills = new Skills();
+  for (const slot of [1, 2, 3] as const) skills.confirmed(slot, 0);
+  skills.clear();
+  expect([1, 2, 3].map((slot) => skills.remaining(slot as 1, 0))).toEqual([0, 0, 0]);
+});

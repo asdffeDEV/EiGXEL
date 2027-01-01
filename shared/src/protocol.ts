@@ -50,3 +50,7 @@ export type HealEvent = { amount: number };
 export type BagAction = { do: "equip" | "unequip"; id: string } | { do: "drink" };
 /** client → server "shop" ใช้ได้เฉพาะตอนยืนใกล้พ่อค้า */
 export type ShopAction = { do: "sell"; id: string } | { do: "sellCommon" } | { do: "buy"; slot: ItemSlot } | { do: "buyPotions"; count: 1 | 5 };
+/** client → server "upgrade" ใช้ได้เฉพาะที่ทั่ง to ต้องเป็นขั้นถัดไปพอดี ข้อความซ้ำจึงไม่ตีสองขั้น */
+export type UpgradeAction = { id: string; to: number; material?: string };
+/** server → client "upgraded" ส่งเฉพาะเจ้าของ plus คือขั้นหลังตี */
+export type UpgradeEvent = { id: string; ok: boolean; plus: number };

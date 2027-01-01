@@ -15,6 +15,8 @@ export class AwakenWindow {
   private points: Points = {};
   private target: Job | undefined;
   private askedAt: number | undefined;
+  /** เวลาที่กดคืนแต้มครั้งแรก */
+  private resetAt: number | undefined;
   private shown = "";
 
   constructor(root: HTMLElement, private readonly awaken: (job: Job) => void, private readonly change: (action: PointAction) => void) {
@@ -27,7 +29,7 @@ export class AwakenWindow {
   get isOpen(): boolean { return !this.node.hidden; }
 
   open(): void {
-    this.target = this.askedAt = undefined;
+    this.target = this.askedAt = this.resetAt = undefined;
     this.node.hidden = false;
     this.draw();
   }
@@ -37,6 +39,7 @@ export class AwakenWindow {
   update({ level, job, awakens }: PlayerView, points: Points): void {
     // เพิ่งตื่นพลังสำเร็จ
     if (this.me && this.me.awakens !== awakens) this.target = this.askedAt = undefined;
+    if (JSON.stringify(this.points) !== JSON.stringify(points)) this.resetAt = undefined;
     this.me = { level, job, awakens };
     this.points = points;
     this.draw();
@@ -46,7 +49,7 @@ export class AwakenWindow {
   private draw(): void {
     const { me, points } = this;
     if (!this.isOpen || !me) return;
-    const shown = JSON.stringify([me, points, this.target, this.askedAt]);
+    const shown = JSON.stringify([me, points, this.target, this.askedAt, this.resetAt]);
     if (shown === this.shown) return;
     this.shown = shown;
     this.title.textContent = me.awakens > 0 ? `ตื่นพลัง ★${me.awakens}` : "ตื่นพลัง";
@@ -83,7 +86,11 @@ export class AwakenWindow {
     if (awakening.awakens === 0) return [];
     return [
       el("div", { className: "left" }, el("strong", {}, `แต้มเหลือ ${Math.max(0, pointsLeft(awakening))}`),
-        this.button("คืนแต้มทั้งหมด", Object.keys(awakening.points).length > 0, () => this.change({ do: "reset" }))),
+        this.button(this.resetAt === undefined ? "คืนแต้มทั้งหมด" : "กดอีกครั้งเพื่อคืนแต้มทั้งหมด", Object.keys(awakening.points).length > 0, () => {
+          if (this.resetAt === undefined) this.resetAt = performance.now();
+          else if (performance.now() - this.resetAt >= CONFIRM_AFTER_MS) return this.change({ do: "reset" });
+          this.draw();
+        })),
       el("ul", {}, ...pointRows(job, awakening).map(({ key, name, effect, step, used, can }) => {
         const add = this.button("+", can, () => this.change({ do: "spend", key }));
         add.ariaLabel = `ใส่แต้ม ${name}`;

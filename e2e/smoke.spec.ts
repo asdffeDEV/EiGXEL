@@ -519,3 +519,27 @@ test("เลเวล 10 ตื่นพลังที่แท่น ใส่
   await page.keyboard.press("Escape");
   await expect(altar).toBeHidden();
 });
+
+test("ตีบวกที่ทั่ง ดับเบิลคลิกได้ขั้นเดียว รีเฟรชแล้วขั้นยังอยู่", async ({ browser }) => {
+  const page = await enter(browser, "smith");
+  const [shop, anvil] = ["ร้านพ่อค้า", "ตีบวก"].map((name) => page.getByRole("region", { name, exact: true }));
+  await openShop(page);
+  await shop!.getByRole("button", { name: /มีดสั้น/ }).click();
+  await page.keyboard.press("Escape");
+  await walk(page, "KeyW", 305);
+  await walk(page, "KeyA", 440);
+  await page.keyboard.press("KeyE");
+  await anvil!.getByRole("button", { name: /^มีดสั้น/ }).click();
+  await expect(anvil!).toContainText("100%");
+  await anvil!.getByRole("button", { name: "ตีเป็น +1 20 ทอง" }).dblclick();
+  await expect(anvil!).toContainText("ติด! +1");
+  await expect(anvil!.getByRole("button", { name: "ตีเป็น +2 40 ทอง" })).toBeVisible();
+  await expect(anvil!).toContainText("80 ทอง");
+  await page.reload();
+  await expect.poll(() => position(page)).toBeTruthy();
+  await page.getByRole("button", { name: "ไว้ทีหลัง" }).click({ timeout: 3000 }).catch(() => {});
+  await page.keyboard.press("KeyE");
+  await expect(anvil!.getByRole("button", { name: /^มีดสั้น \+1 Lv.1/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(anvil!).toBeHidden();
+});

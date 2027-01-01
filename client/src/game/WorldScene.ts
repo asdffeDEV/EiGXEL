@@ -125,6 +125,7 @@ export class WorldScene extends Phaser.Scene {
     this.predictor = undefined;
     room.onMessage("fx", (events: FxEvent[]) => { if (this.room === room) for (const event of events) this.play(event, performance.now()); });
     this.showZone(room.name as ZoneId);
+    let awakens: number | undefined;
     room.onStateChange((state) => {
       if (this.room !== room) return;
       const now = performance.now();
@@ -133,6 +134,8 @@ export class WorldScene extends Phaser.Scene {
           this.predictor ??= new Predictor(this.map, player, player.lastSeq);
           this.predictor.job = jobOf(player.job);
           this.skills.setJob(this.predictor.job);
+          if (awakens !== undefined && awakens !== player.awakens) this.skills.clear();
+          awakens = player.awakens;
           this.predictor.reconcile(player, player.lastSeq);
         } else {
           this.avatars.get(id)?.track.push(player, now);
@@ -158,6 +161,7 @@ export class WorldScene extends Phaser.Scene {
   /** ยืนใกล้พ่อค้าพอที่จะซื้อขายได้ */
   get nearShop(): boolean { return this.near(this.map.shop); }
   get nearAltar(): boolean { return this.near(this.map.altar); }
+  get nearAnvil(): boolean { return this.near(this.map.anvil); }
 
   private near(spot: Vec | undefined): boolean {
     const { me } = this;
