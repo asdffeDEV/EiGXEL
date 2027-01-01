@@ -145,23 +145,27 @@ test("ภาพโหลดช้า บอกผู้เล่นว่าก�
   await expect(page.getByText("กำลังโหลดภาพ")).toBeHidden();
 });
 
-/** เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู */
-async function walk(page: Page, key: "KeyW" | "KeyA" | "KeyS" | "KeyD", limit: number) {
-  await page.evaluate(([key, limit]) => new Promise<void>((resolve, reject) => {
-    const game = (window as unknown as { __game: { serverPosition(): Position | undefined } }).__game;
+/**
+ * mayDie = ตายกลางทางได้ กลับถึงเมืองแล้วเลิกเดิน
+ * เดินจนข้ามเส้น ปล่อยปุ่มจากในหน้าเกม เพราะเครื่องช้าสั่งจากข้างนอกไม่ทันจนเดินเลยประตู
+ */
+async function walk(page: Page, key: "KeyW" | "KeyA" | "KeyS" | "KeyD", limit: number, mayDie = false) {
+  await page.evaluate(([key, limit, mayDie]) => new Promise<void>((resolve, reject) => {
+    const game = (window as unknown as { __game: { room: { name: string }; serverPosition(): Position | undefined } }).__game;
     const press = (type: string) => window.dispatchEvent(new KeyboardEvent(type, { code: key }));
     const started = performance.now();
     press("keydown");
     const timer = setInterval(() => {
       const here = game.serverPosition()?.[key === "KeyW" || key === "KeyS" ? "y" : "x"];
       const late = performance.now() - started > 20_000;
-      const arrived = here !== undefined && (key === "KeyD" || key === "KeyS" ? here >= limit : here < limit);
+      const home = mayDie && game.room.name === "town";
+      const arrived = home || here !== undefined && (key === "KeyD" || key === "KeyS" ? here >= limit : here < limit);
       if (!arrived && !late) return;
       clearInterval(timer);
       press("keyup");
       if (late) reject(new Error(`เดิน ${key} ไม่ถึง ${limit} หยุดที่ ${here}`)); else resolve();
     }, 20);
-  }), [key, limit] as const);
+  }), [key, limit, mayDie] as const);
 }
 async function goToField(page: Page) {
   await walk(page, "KeyA", 352);
@@ -193,10 +197,10 @@ test("หลังพร็อกซีแบบ Render ที่ไม่ส่
     page.on("load", () => loads++);
     await goToField(page);
     await expect.poll(() => position(page)).toBeTruthy();
-    // ตามถนนที่ไม่มีต้นไม้ขวางไปค่ายก็อบลิน แล้วเข้าหาตัวใกล้สุด เลเวล 1 ยืนเฉยๆ ตายที่นั่น
-    await walk(page, "KeyS", 480);
-    await walk(page, "KeyD", 952); // เผื่อเดินเลยก่อนชนคบไฟที่ x 976
-    await walk(page, "KeyS", 792);
+    // ตามถนนที่ไม่มีต้นไม้ขวางไปค่ายก็อบลิน แล้วเข้าหาตัวใกล้สุด เลเวล 1 ยืนเฉยๆ ตายที่นั่น เครื่องช้าอาจตายเพราะหมาป่าก่อนถึง
+    await walk(page, "KeyS", 480, true);
+    await walk(page, "KeyD", 952, true); // เผื่อเดินเลยก่อนชนคบไฟที่ x 976
+    await walk(page, "KeyS", 792, true);
     const zone = page.locator(".hud strong");
     const stuck = { x: 0, y: 0, turns: 0 };
     await expect(async () => {
