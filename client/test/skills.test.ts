@@ -3,13 +3,13 @@ import { expect, it } from "vitest";
 import { Skills, skillAngle } from "../src/game/skills.ts";
 
 const me = { level: 10, mana: 95, dead: false };
-const [, DASH_SKILL] = SKILLS;
+const [, DASH_SKILL] = SKILLS.sword;
 
 it("คูลดาวน์เริ่มเมื่อเซิร์ฟเวอร์ยืนยันท่า", () => {
   const skills = new Skills();
   expect(skills.remaining(1, 0)).toBe(0);
   skills.confirmed(1, 1000);
-  expect(skills.remaining(1, 2000)).toBe(SKILLS[0].cooldownMs - 1000);
+  expect(skills.remaining(1, 2000)).toBe(SKILLS.sword[0].cooldownMs - 1000);
   expect(skills.remaining(1, 99_999)).toBe(0);
 });
 
@@ -71,7 +71,7 @@ it("เร่งสกิล 100% คูลดาวน์ที่เห็น�
   skills.haste = 1;
   skills.confirmed(1, 0);
   skills.confirmed(2, 0);
-  expect(skills.remaining(1, 0)).toBe(SKILLS[0].cooldownMs / 2);
+  expect(skills.remaining(1, 0)).toBe(SKILLS.sword[0].cooldownMs / 2);
   skills.pressDash(1, DASH_SKILL.cooldownMs / 2);
   expect(skills.nextDash(me, DASH_SKILL.cooldownMs / 2)).toBe(1);
 });

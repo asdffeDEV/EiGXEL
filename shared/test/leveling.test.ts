@@ -25,5 +25,5 @@ it("EXP รวมถึงเลเวล 10 เท่ากับ 62,510 แล
 });
 
 it("สกิลปลดล็อกที่เลเวล 1, 3, 6", () => {
-  expect(SKILLS.map((s) => s.level)).toEqual([1, 3, 6]);
+  for (const skills of Object.values(SKILLS)) expect(skills.map((s) => s.level)).toEqual([1, 3, 6]);
 });

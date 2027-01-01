@@ -1,18 +1,19 @@
-import { POTION, SKILLS, type SkillSlot } from "@mmo/shared";
+import { type Job, POTION, SKILLS, type SkillSlot, jobOf } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
 import { el } from "./dom.ts";
 
 /** สกิล 3 ช่องพร้อมคูลดาวน์และเลเวลที่ปลดล็อก */
 export class SkillBar {
-  private readonly slots = SKILLS.map(({ id, name, mana }, i) => {
+  private readonly slots = [1, 2, 3].map((slot) => {
     const shade = el("i");
     const wait = el("b");
     const note = el("small");
-    const button = el("button", { type: "button", className: `skill ${id}`, title: `${name} ใช้มานา ${mana}` },
-      shade, el("kbd", {}, String(i + 1)), wait, el("span", {}, name), note);
-    return { button, shade, wait, note };
+    const label = el("span");
+    const button = el("button", { type: "button", className: "skill" }, shade, el("kbd", {}, String(slot)), wait, label, note);
+    return { button, shade, wait, label, note };
   });
 
+  private job: Job | undefined;
   private readonly autoState = el("small");
   private readonly auto = el("button", { type: "button", className: "skill auto", title: "ฟันมอนสเตอร์ใกล้ตัวให้เอง" }, el("kbd", {}, "F"), el("span", {}, "ออโต้"), this.autoState);
 
@@ -27,6 +28,16 @@ export class SkillBar {
     this.auto.onclick = () => { this.auto.blur(); onAuto(); };
     this.slots.forEach(({ button }, i) => {
       button.onclick = () => { button.blur(); onUse((i + 1) as SkillSlot); };
+    });
+  }
+
+  setJob(job: Job): void {
+    if (this.job === job) return;
+    this.job = job;
+    this.slots.forEach(({ button, label }, i) => {
+      const { name, mana, hint } = SKILLS[job][i]!;
+      label.textContent = name;
+      button.title = `${hint} ใช้มานา ${mana}`;
     });
   }
 
@@ -48,8 +59,10 @@ export class SkillBar {
   }
 
   update(me: PlayerView, remaining: (slot: SkillSlot) => number): void {
+    const job = jobOf(me.job);
+    this.setJob(job);
     this.slots.forEach(({ button, shade, wait, note }, i) => {
-      const skill = SKILLS[i]!;
+      const skill = SKILLS[job][i]!;
       const locked = me.level < skill.level;
       const left = remaining((i + 1) as SkillSlot);
       const state = locked ? "locked" : me.mana < skill.mana ? "dry" : left > 0 ? "waiting" : "ready";

@@ -1,4 +1,4 @@
-import { type Axis, DASH, SKILLS, SKILL_BUFFER_MS, type SkillSlot, cooldownMs } from "@mmo/shared";
+import { type Axis, type Job, LEAP, SKILLS, SKILL_BUFFER_MS, type SkillSlot, cooldownMs } from "@mmo/shared";
 
 /** รอเซิร์ฟเวอร์ยืนยันการพุ่งนานสุดเท่านี้ */
 const CONFIRM_MS = 1000;
@@ -18,12 +18,13 @@ export function skillAngle(slot: SkillSlot, { dx, dy }: { dx: Axis; dy: Axis }, 
 export class Skills {
   /** เร่งสกิลจากของที่ใส่ */
   haste = 0;
+  job: Job = "sword";
   private readonly readyAt = [0, 0, 0];
   private wanted: { angle: number; until: number } | undefined;
   private dash = { left: 0, angle: 0 };
 
   /** เซิร์ฟเวอร์ใช้ท่านี้แล้ว */
-  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + cooldownMs(SKILLS[slot - 1]!.cooldownMs, this.haste); }
+  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + cooldownMs(SKILLS[this.job][slot - 1]!.cooldownMs, this.haste); }
 
   remaining(slot: SkillSlot, now: number): number { return Math.max(0, this.readyAt[slot - 1]! - now); }
 
@@ -33,11 +34,11 @@ export class Skills {
   nextDash(me: { level: number; mana: number; dead: boolean }, now: number): number | undefined {
     if (me.dead) this.dash.left = 0;
     const { wanted } = this;
-    const skill = SKILLS[1];
+    const skill = SKILLS[this.job][1];
     if (this.dash.left === 0 && wanted) {
       if (now > wanted.until) this.wanted = undefined;
       else if (!me.dead && me.level >= skill.level && me.mana >= skill.mana && this.remaining(2, now) === 0) {
-        this.dash = { left: DASH.ticks, angle: wanted.angle };
+        this.dash = { left: LEAP[this.job].ticks, angle: wanted.angle };
         this.wanted = undefined;
         this.readyAt[1] = now + CONFIRM_MS;
       }

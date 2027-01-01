@@ -1,10 +1,11 @@
 import type { Vec } from "./movement.ts";
 import type { Hit } from "./combat/damage.ts";
+import type { Job, ShotKind } from "./combat/jobs.ts";
 import type { Stats } from "./combat/stats.ts";
 import type { Item, ItemSlot } from "./items/items.ts";
 
 export type Axis = -1 | 0 | 1;
-/** client → server "move": หนึ่งก้าวต่อหนึ่ง tick dash คือมุมพุ่ง ส่งติดกัน DASH.ticks ก้าว */
+/** client → server "move": หนึ่งก้าวต่อหนึ่ง tick dash คือมุมพุ่ง ส่งติดกัน LEAP[อาชีพ].ticks ก้าว */
 export type MoveInput = { seq: number; dx: Axis; dy: Axis; dash?: number };
 /** client → server "chat" */
 export type ChatSend = { text: string };
@@ -25,7 +26,13 @@ export type FxEvent =
   | { t: "swing"; id: string; angle: number; skill?: SkillSlot }
   | { t: "hit"; from: string; to: string; kind: Hit["kind"]; amount: number }
   | { t: "die"; id: string }
-  | { t: "level"; id: string; level: number };
+  | { t: "level"; id: string; level: number }
+  /** ไคลเอนต์เดินภาพกระสุนเองจนได้ shotEnd หรือสุดระยะ */
+  | { t: "shot"; id: number; from: string; kind: ShotKind; x: number; y: number; angle: number }
+  | { t: "shotEnd"; id: number; x: number; y: number; burst?: number }
+  | { t: "area"; kind: "rain" | "ice"; x: number; y: number; radius: number; ms: number };
+/** client → server "job" เลือกได้ครั้งเดียวและเฉพาะในเมือง */
+export type JobChoice = { job: Job };
 
 /** server → client "bag" ส่งเฉพาะเจ้าของ หลังไคลเอนต์ส่ง "sync" แล้วส่งอีกเมื่อมีอะไรเปลี่ยน stats รวมของที่ใส่แล้ว */
 export type BagEvent = { gold: number; potions: number; items: readonly Item[]; stats: Stats };

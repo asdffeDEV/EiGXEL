@@ -4,7 +4,7 @@ import type { PlayerView } from "../src/net/connection.ts";
 import { statRows } from "../src/ui/statRows.ts";
 
 const view = (extra: Partial<PlayerView>): PlayerView => ({
-  name: "hero", x: 0, y: 0, facing: "down", lastSeq: 0, online: true, level: 8, xp: 1234, hp: 205, maxHp: 260, mana: 65, maxMana: 85, dead: false, guarding: false, wounded: false, ...extra,
+  name: "hero", x: 0, y: 0, facing: "down", lastSeq: 0, online: true, level: 8, xp: 1234, hp: 205, maxHp: 260, mana: 65, maxMana: 85, dead: false, guarding: false, wounded: false, job: "", ...extra,
 });
 
 it("แสดงค่ารวมของที่ใส่", () => {

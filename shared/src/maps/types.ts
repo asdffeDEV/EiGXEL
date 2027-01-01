@@ -75,3 +75,20 @@ export function buildMap({ rows, ...def }: Omit<GameMap, "width" | "height" | "t
 /** แสงของคบเพลิงทุกอันในแผนที่ ลอยอยู่ที่เปลวไฟ */
 export const torchLights = (objects: MapObject[]): MapLight[] =>
   objects.filter((o) => o.type === "torch").map((o) => ({ x: (o.x + 0.5) * TILE, y: (o.y - 0.5) * TILE, kind: "torch" }));
+
+/** จุดนี้หยุดกระสุน ของแข็งทุกอย่างยกเว้นน้ำ */
+export function stopsShot({ width, height, solid, tiles }: GameMap, { x, y }: Vec): boolean {
+  const [tx, ty] = [Math.floor(x / TILE), Math.floor(y / TILE)];
+  if (tx < 0 || ty < 0 || tx >= width || ty >= height) return true;
+  const i = ty * width + tx;
+  return solid[i]! && tiles[i] !== "~";
+}
+
+/** ยิงจากจุดหนึ่งไปอีกจุดได้โดยไม่มีอะไรบัง */
+export function clearShot(map: GameMap, from: Vec, to: Vec): boolean {
+  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4);
+  for (let i = 1; i <= steps; i++) {
+    if (stopsShot(map, { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })) return false;
+  }
+  return true;
+}

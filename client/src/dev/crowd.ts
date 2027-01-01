@@ -7,7 +7,7 @@ export function startCrowd(scene: WorldScene, count: number): void {
   const start = performance.now();
   const spawn = scene.serverPosition()!;
   const crowd = Array.from({ length: count }, (_, i) => {
-    const player = { name: `bot${i}`, x: 0, y: 0, facing: "right", lastSeq: 0, online: true, level: 5, xp: 0, hp: 120, maxHp: 200, mana: 0, maxMana: 70, dead: false, guarding: i % 4 === 0, wounded: false };
+    const player = { name: `bot${i}`, x: 0, y: 0, facing: "right", lastSeq: 0, online: true, level: 5, xp: 0, hp: 120, maxHp: 200, mana: 0, maxMana: 70, dead: false, guarding: i % 4 === 0, wounded: false, job: "" };
     return { player, avatar: new Avatar(scene, player, false, start), x: spawn.x - 130 + (i % 7) * 40, y: spawn.y - 60 + Math.floor(i / 7) * 45 };
   });
   const kinds = ["slime", "wolf", "goblin"] as const;

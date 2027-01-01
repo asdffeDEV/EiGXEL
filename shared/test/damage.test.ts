@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  MONSTERS, type MonsterKind, type Stats, attackIntervalMs, cooldownMs, BASIC_ATTACK, lifestealHeal, monsterStats, playerStats, rollHit,
+  ATTACK, type Job, MONSTERS, type MonsterKind, type Stats, attackIntervalMs, cooldownMs, BASIC_ATTACK, lifestealHeal, monsterStats, playerStats, rollHit,
 } from "../src/index.ts";
 
 const stats = (over: Partial<Stats> = {}): Stats => ({
@@ -74,6 +74,26 @@ it("นักดาบชนะมอนสเตอร์เลเวลเท�
       // ไม่ง่ายจนฟันสองทีตาย และไม่นานจนน่าเบื่อ
       expect(swings, `${kind} เลเวล ${level}`).toBeGreaterThanOrEqual(3);
       expect(swings, `${kind} เลเวล ${level}`).toBeLessThanOrEqual(9);
+    }
+  }
+});
+
+it("ทุกอาชีพฆ่ามอนสเตอร์เลเวลเท่ากันใน 3-9 ครั้ง อาชีพระยะไกลไม่เร็วกว่านักดาบ และช้ากว่าไม่เกิน 45%", () => {
+  const time = (job: Job, kind: MonsterKind, level: number) => {
+    const [me, foe, { multiplier, intervalMs }] = [playerStats(level, job), monsterStats(kind, level), ATTACK[job]];
+    const hit = (1 - foe.dodge) * (1 + me.critChance * (me.critDamage - 1)) * me.atk * multiplier * 100 / (100 + foe.def * (1 - me.penetration));
+    const count = Math.ceil(foe.hp / hit);
+    expect(count, `${job} ${kind} ${level}`).toBeGreaterThanOrEqual(3);
+    expect(count, `${job} ${kind} ${level}`).toBeLessThanOrEqual(9);
+    return count * intervalMs;
+  };
+  for (const kind of Object.keys(MONSTERS) as MonsterKind[]) {
+    for (let level = MONSTERS[kind].levels[0]; level <= MONSTERS[kind].levels[1]; level++) {
+      for (const job of ["archer", "mage"] as const) {
+        const ratio = time(job, kind, level) / time("sword", kind, level);
+        expect(ratio, `${job} ${kind} ${level}`).toBeGreaterThanOrEqual(1);
+        expect(ratio, `${job} ${kind} ${level}`).toBeLessThanOrEqual(1.45);
+      }
     }
   }
 });

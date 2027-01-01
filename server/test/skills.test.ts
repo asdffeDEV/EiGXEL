@@ -4,7 +4,7 @@ import { FieldCombat } from "../src/combat/FieldCombat.ts";
 import { Fighter } from "../src/combat/Fighter.ts";
 
 const TICK = 50;
-const [CLEAVE_SKILL, DASH_SKILL, GUARD_SKILL] = SKILLS;
+const [CLEAVE_SKILL, DASH_SKILL, GUARD_SKILL] = SKILLS.sword;
 
 function setup(kind: MonsterKind = "slime", level = 3) {
   const spawns: GameMap["spawns"] = [{ kind, level: [level, level], count: 1, x: 29, y: 29, w: 2, h: 2 }];

@@ -1,4 +1,4 @@
-import { DASH } from "./combat/skills.ts";
+import { type Job, LEAP } from "./combat/jobs.ts";
 import { HITBOX, TICK_RATE, TILE, WALK_SPEED } from "./constants.ts";
 import type { MoveInput } from "./protocol.ts";
 
@@ -38,14 +38,15 @@ export function stepMove(map: Grid, pos: Vec, dx: number, dy: number): Vec {
   return slide((x, y) => isBlocked(map, x, y), pos, dx * step, dy * step);
 }
 
-const DASH_SUBSTEPS = 4;
+/** พุ่งทีละเท่านี้ */
+const SUBSTEP = 4;
 
 /** หนึ่งก้าวของผู้เล่น พุ่งทีละช่วงสั้นๆ เพื่อไม่ให้ข้ามกำแพงบาง */
-export function stepInput(map: Grid, pos: Vec, { dx, dy, dash }: Pick<MoveInput, "dx" | "dy" | "dash">): Vec {
+export function stepInput(map: Grid, pos: Vec, { dx, dy, dash }: Pick<MoveInput, "dx" | "dy" | "dash">, job: Job = "sword"): Vec {
   if (dash === undefined) return stepMove(map, pos, dx, dy);
-  const step = DASH.step / DASH_SUBSTEPS;
+  const { step } = LEAP[job];
   let next = pos;
-  for (let i = 0; i < DASH_SUBSTEPS; i++) next = slide((x, y) => isBlocked(map, x, y), next, Math.cos(dash) * step, Math.sin(dash) * step);
+  for (let done = 0; done < step; done += SUBSTEP) next = slide((x, y) => isBlocked(map, x, y), next, Math.cos(dash) * SUBSTEP, Math.sin(dash) * SUBSTEP);
   return next;
 }
 
