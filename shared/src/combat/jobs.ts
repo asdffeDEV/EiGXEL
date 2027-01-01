@@ -23,24 +23,24 @@ export function playerStats(level: number, job: Job = "sword"): Stats {
   }
 }
 
-export interface Skill { id: string; name: string; level: number; mana: number; cooldownMs: number; hint: string }
+export interface Skill { id: string; name: string; level: number; mana: number; cooldownMs: number; hint: string; /** แต้มตื่นพลังเพิ่มดาเมจหรือลดคูลดาวน์ */ rank: "power" | "cooldown" }
 
 /** ช่อง 1-3 ของแต่ละอาชีพ */
 export const SKILLS: Record<Job, readonly [Skill, Skill, Skill]> = {
   sword: [
-    { id: "cleave", name: "ฟันกว้าง", level: 1, mana: 10, cooldownMs: 4000, hint: "ฟันทุกตัวรอบด้านหน้า" },
-    { id: "dash", name: "พุ่งชน", level: 3, mana: 15, cooldownMs: 7000, hint: "พุ่งไปข้างหน้า ชนทุกตัวบนทาง" },
-    { id: "guard", name: "ตั้งรับ", level: 6, mana: 20, cooldownMs: 12000, hint: "ลดดาเมจครึ่งหนึ่ง 4 วินาที" },
+    { id: "cleave", name: "ฟันกว้าง", level: 1, mana: 10, cooldownMs: 4000, hint: "ฟันทุกตัวรอบด้านหน้า", rank: "power" },
+    { id: "dash", name: "พุ่งชน", level: 3, mana: 15, cooldownMs: 7000, hint: "พุ่งไปข้างหน้า ชนทุกตัวบนทาง", rank: "cooldown" },
+    { id: "guard", name: "ตั้งรับ", level: 6, mana: 20, cooldownMs: 12000, hint: "ลดดาเมจครึ่งหนึ่ง 4 วินาที", rank: "cooldown" },
   ],
   archer: [
-    { id: "pierce", name: "ยิงทะลุ", level: 1, mana: 10, cooldownMs: 4000, hint: "ธนูทะลุทุกตัวในแนว" },
-    { id: "hop", name: "กระโดดถอย", level: 3, mana: 15, cooldownMs: 6000, hint: "ถอยห่างจากศัตรูทันที" },
-    { id: "rain", name: "ฝนธนู", level: 6, mana: 25, cooldownMs: 12000, hint: "ธนูตกเป็นวง 5 ระลอก" },
+    { id: "pierce", name: "ยิงทะลุ", level: 1, mana: 10, cooldownMs: 4000, hint: "ธนูทะลุทุกตัวในแนว", rank: "power" },
+    { id: "hop", name: "กระโดดถอย", level: 3, mana: 15, cooldownMs: 6000, hint: "ถอยห่างจากศัตรูทันที", rank: "cooldown" },
+    { id: "rain", name: "ฝนธนู", level: 6, mana: 25, cooldownMs: 12000, hint: "ธนูตกเป็นวง 5 ระลอก", rank: "power" },
   ],
   mage: [
-    { id: "fireball", name: "ลูกไฟ", level: 1, mana: 14, cooldownMs: 4000, hint: "ระเบิดเป็นวงเมื่อโดน" },
-    { id: "warp", name: "วาร์ป", level: 3, mana: 18, cooldownMs: 7000, hint: "ย้ายไปข้างหน้าทันที" },
-    { id: "ice", name: "วงน้ำแข็ง", level: 6, mana: 25, cooldownMs: 12000, hint: "ทุกตัวรอบตัวเดินช้าลงครึ่งหนึ่ง" },
+    { id: "fireball", name: "ลูกไฟ", level: 1, mana: 14, cooldownMs: 4000, hint: "ระเบิดเป็นวงเมื่อโดน", rank: "power" },
+    { id: "warp", name: "วาร์ป", level: 3, mana: 18, cooldownMs: 7000, hint: "ย้ายไปข้างหน้าทันที", rank: "cooldown" },
+    { id: "ice", name: "วงน้ำแข็ง", level: 6, mana: 25, cooldownMs: 12000, hint: "ทุกตัวรอบตัวเดินช้าลงครึ่งหนึ่ง", rank: "power" },
   ],
 };
 
