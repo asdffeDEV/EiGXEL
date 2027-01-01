@@ -526,8 +526,9 @@ test("ตีบวกที่ทั่ง ดับเบิลคลิกไ�
   await openShop(page);
   await shop!.getByRole("button", { name: /มีดสั้น/ }).click();
   await page.keyboard.press("Escape");
-  await walk(page, "KeyW", 305);
+  // ซ้ายก่อนแล้วค่อยขึ้น เครื่องช้าเดินเลยก็ไปหยุดหน้าทั่ง
   await walk(page, "KeyA", 440);
+  await walk(page, "KeyW", 310);
   await page.keyboard.press("KeyE");
   await anvil!.getByRole("button", { name: /^มีดสั้น/ }).click();
   await expect(anvil!).toContainText("100%");
