@@ -113,4 +113,22 @@ describe("ผ่านห้องจริง", () => {
     await vi.waitFor(() => expect(chat).toEqual(["nari ตีบวก ดาบยาว +7 สำเร็จ"]));
     expect(order.slice(0, 3)).toEqual(["save 6", "save 7", "nari ตีบวก ดาบยาว +7 สำเร็จ"]);
   });
+
+  it("เห็นว่าพลาดแล้วรีบออก ทองกับของที่ใช้ไม่คืน", async () => {
+    const { room, saved } = await enter([item("a", { plus: 8 }), item("b")]);
+    vi.spyOn(Math, "random").mockReturnValue(0.999);
+    const left = new Promise<void>((resolve) => room.onMessage("upgraded", () => resolve(room.leave().then(() => {}))));
+    room.send("upgrade", { id: "a", to: 9, material: "b" });
+    await left;
+    await vi.waitFor(async () => expect(await saved()).toEqual({ gold: 4100, items: [item("a", { plus: 8, fails: 1 })] }));
+  });
+
+  it("หลุดก่อนถึง tick ถัดไป ผลที่ได้แล้วยังเซฟ", async () => {
+    const { room, saved } = await enter([item("a", { plus: 8 }), item("b")]);
+    const zone = game.room("town");
+    const seat = zone.seats.get(room.sessionId)!;
+    expect(seat.fighter.bag.upgrade("a", 9, "b", hit)).toBe("up");
+    zone.kickAccount(seat.user.accountId, 4100);
+    await vi.waitFor(async () => expect(await saved()).toEqual({ gold: 4100, items: [item("a", { plus: 9 })] }));
+  });
 });

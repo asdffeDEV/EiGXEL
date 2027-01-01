@@ -25,3 +25,8 @@ it("หัวเรื่องบอกอาชีพ ยังไม่เล
   expect(statTitle(view({ job: "mage" }))).toBe("hero  นักเวท  เลเวล 8");
   expect(statTitle(view({ awakens: 3 }))).toBe("★3 hero  นักดาบ  เลเวล 8");
 });
+
+it("ค่าพลังที่มีทศนิยมจากการตีบวกต้องเห็น", () => {
+  const rows = Object.fromEntries(statRows(view({}), { ...playerStats(8), atk: 28.4, def: 22.35 }));
+  expect([rows["พลังโจมตี"], rows["ป้องกัน"]]).toEqual(["28.4", "22.4"]);
+});

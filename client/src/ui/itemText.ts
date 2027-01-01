@@ -1,10 +1,8 @@
 import { type Item, JOB_INFO, type Job, type LootEvent, RARITIES, type Rarity, type Stats, canWear, itemName, sellPrice, upgradedStats } from "@mmo/shared";
-import { formatNumber } from "./format.ts";
+import { amount, formatNumber } from "./format.ts";
 
 /** ข้อความของค่าพลัง ตามลำดับที่แสดง */
 const percent = (value: number) => `${Math.round(value * 1000) / 10}%`;
-/** ของตีบวกมีทศนิยม ต้องเห็นว่าเพิ่มจริงทุกขั้น */
-const amount = (value: number) => (value < 1000 && !Number.isInteger(value) ? value.toFixed(1) : formatNumber(value));
 const STATS: readonly [stat: keyof Stats, name: string, text: (value: number) => string][] = [
   ["atk", "พลังโจมตี", amount], ["hp", "HP", amount], ["def", "ป้องกัน", amount], ["mana", "มานา", formatNumber],
   ["critChance", "คริติคอล", percent], ["critDamage", "แรงคริติคอล", percent], ["dodge", "หลบหลีก", percent], ["lifesteal", "ดูดเลือด", percent],
