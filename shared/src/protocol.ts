@@ -1,3 +1,4 @@
+import type { Vec } from "./movement.ts";
 import type { Hit } from "./combat/damage.ts";
 import type { Stats } from "./combat/stats.ts";
 import type { Item, ItemSlot } from "./items/items.ts";
@@ -28,8 +29,10 @@ export type FxEvent =
 
 /** server → client "bag" ส่งเฉพาะเจ้าของ หลังไคลเอนต์ส่ง "sync" แล้วส่งอีกเมื่อมีอะไรเปลี่ยน stats รวมของที่ใส่แล้ว */
 export type BagEvent = { gold: number; potions: number; items: readonly Item[]; stats: Stats };
-/** server → client "loot" ส่งเฉพาะเจ้าของ gold ติดลบคือทองที่เสียตอนตาย sold คือชิ้นที่ขายให้เองเพราะกระเป๋าเต็ม */
-export type LootEvent = { gold: number; item?: Item; sold?: Item };
+/** server → client "loot" ส่งเฉพาะเจ้าของ gold ติดลบคือทองที่เสียตอนตาย at คือจุดที่มอนสเตอร์ตาย sold คือชิ้นที่ขายให้เองเพราะกระเป๋าเต็ม */
+export type LootEvent = { gold: number; xp?: number; at?: Vec; item?: Item; sold?: Item };
+/** server → client "heal" ส่งเฉพาะเจ้าของ HP ที่ฟื้นจริงจากดูดเลือดและยา */
+export type HealEvent = { amount: number };
 /** client → server "item" */
 export type BagAction = { do: "equip" | "unequip"; id: string } | { do: "drink" };
 /** client → server "shop" ใช้ได้เฉพาะตอนยืนใกล้พ่อค้า */

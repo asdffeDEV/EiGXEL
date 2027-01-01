@@ -60,7 +60,7 @@ it("เร่งสกิล 100% เหลือครึ่ง และไม
   expect(cooldownMs(4000, 999)).toBe(200);
 });
 
-it("นักดาบชนะมอนสเตอร์เลเวลเท่ากันตัวต่อตัวโดยเหลือ HP เกินครึ่ง ทุกชนิดทุกเลเวล", () => {
+it("นักดาบชนะมอนสเตอร์เลเวลเท่ากันตัวต่อตัวแม้ไม่มีของ แต่ตั้งแต่หมาป่าขึ้นไปต้องเสียเลือดจริงจัง", () => {
   /** ดาเมจเฉลี่ยต่อครั้ง รวมโอกาสหลบและคริติคอล */
   const average = (a: Stats, d: Stats) => (1 - d.dodge) * (1 + a.critChance * (a.critDamage - 1)) * a.atk * 100 / (100 + d.def);
   for (const kind of Object.keys(MONSTERS) as MonsterKind[]) {
@@ -69,7 +69,8 @@ it("นักดาบชนะมอนสเตอร์เลเวลเท�
       const [me, foe] = [playerStats(level), monsterStats(kind, level)];
       const swings = Math.ceil(foe.hp / average(me, foe));
       const taken = Math.floor((swings * BASIC_ATTACK.intervalMs) / (MONSTERS[kind].windupMs + MONSTERS[kind].restMs)) + 1;
-      expect(taken * average(foe, me), `${kind} เลเวล ${level}`).toBeLessThan(me.hp / 2);
+      expect(taken * average(foe, me), `${kind} เลเวล ${level}`).toBeLessThan(me.hp * 0.75);
+      if (kind !== "slime") expect(taken * average(foe, me), `${kind} เลเวล ${level}`).toBeGreaterThan(me.hp * 0.25);
       // ไม่ง่ายจนฟันสองทีตาย และไม่นานจนน่าเบื่อ
       expect(swings, `${kind} เลเวล ${level}`).toBeGreaterThanOrEqual(3);
       expect(swings, `${kind} เลเวล ${level}`).toBeLessThanOrEqual(9);

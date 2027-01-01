@@ -1,5 +1,5 @@
 /** เพิ่มเมื่อแผนที่หรือข้อความในเครือข่ายเปลี่ยน แท็บที่เปิดค้างจากรุ่นเก่าจะโหลดหน้าใหม่เอง */
-export const GAME_VERSION = 5;
+export const GAME_VERSION = 6;
 export const TILE = 16;
 export const TICK_RATE = 20;
 /** พิกเซลต่อวินาที (4 พิกเซลต่อ tick) */

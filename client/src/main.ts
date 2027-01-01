@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
+import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type HealEvent, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
 import { Aim } from "./game/aim.ts";
 import { AutoAttack } from "./game/autoAttack.ts";
 import { Keyboard } from "./game/keyboard.ts";
@@ -132,7 +132,8 @@ async function main() {
       shop.update(next);
       if (me) stats.update(me, next.stats);
     });
-    room.onMessage("loot", (event: LootEvent) => toasts.show(event));
+    room.onMessage("loot", (event: LootEvent) => { toasts.show(event); scene.showGain(event); });
+    room.onMessage("heal", (event: HealEvent) => scene.showHeal(event));
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
     room.onStateChange((state) => {
       hud.setOnline(state.online);

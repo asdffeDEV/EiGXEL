@@ -9,6 +9,9 @@ const STYLES = {
   crit: { color: "#ffd257", size: 12 },
   hurt: { color: "#ff7460", size: 9 },
   dodge: { color: "#bcd6ee", size: 7 },
+  xp: { color: "#8fd0ff", size: 8 },
+  gold: { color: "#ffd257", size: 8 },
+  heal: { color: "#8fe36b", size: 9 },
   level: { color: "#ffd257", size: 11 },
 };
 export type FloatingStyle = keyof typeof STYLES;

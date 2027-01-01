@@ -1,4 +1,4 @@
-import { type BagEvent, CLOSE, DASH, type FxEvent, type Item, type LootEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
+import { type BagEvent, CLOSE, DASH, type FxEvent, type Item, type LootEvent, type HealEvent, TILE, ZONES, playerStats, xpForKill, xpToNext } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
@@ -173,12 +173,13 @@ it("ใส่ของและดื่มยาผ่านข้อควา�
   await vi.waitFor(() => expect(game.world().seats()).toHaveLength(0));
   await give(accountId, 0, [sword]);
   const again = await game.join(token);
-  const bags = listen<BagEvent>(again, "bag");
+  const [bags, heals] = [listen<BagEvent>(again, "bag"), listen<HealEvent>(again, "heal")];
   again.send("sync", {});
   again.send("item", { do: "equip", id: "sword" });
   await vi.waitFor(() => expect(bags.at(-1)).toMatchObject({ items: [{ id: "sword", on: true }], stats: { atk: playerStats(1).atk + 9, haste: 0.05 } }));
   again.send("item", { do: "drink" });
   await vi.waitFor(() => expect(bags.at(-1)!.potions).toBe(2));
+  await vi.waitFor(() => expect(heals).toEqual([{ amount: 48 }]));
   await vi.waitFor(async () => expect(await bagInDb(accountId)).toMatchObject({ potions: 2, items: [{ on: true }] }), { timeout: 1500 });
   // ต่อเน็ตกลับหรือรีเฟรชแล้วขอใหม่ได้เสมอ
   const count = bags.length;

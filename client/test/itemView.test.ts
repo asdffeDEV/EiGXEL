@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { itemIcon, rollItem } from "@mmo/shared";
 import { expect, it } from "vitest";
-import { compareRows, lootText } from "../src/ui/itemText.ts";
+import { compareRows, gainText, lootText } from "../src/ui/itemText.ts";
 
 const item = (extra: Partial<Item>): Item => ({ id: "a", slot: "weapon", level: 5, rarity: "rare", stats: { atk: 10, critChance: 0.05 }, on: false, ...extra });
 
@@ -38,4 +38,10 @@ it("ของทุกแบบที่สุ่มได้มีไฟล์�
   for (let i = 0; i < 4000; i++) icons.add(itemIcon(rollItem(1 + (i % 10), Math.random, () => "x")));
   expect(icons.size).toBeGreaterThan(RARITY_ORDER.length);
   for (const icon of icons) expect(existsSync(join(import.meta.dirname, `../public/art/items/${icon}.png`)), icon).toBe(true);
+});
+
+it("ตัวเลขลอยตอนได้รางวัล: EXP กับทอง เลเวลเต็มเหลือแต่ทอง และเสียทองไม่ลอย", () => {
+  expect(gainText({ gold: 4, xp: 22, at: { x: 1, y: 2 } })).toEqual([{ text: "+22 EXP", style: "xp" }, { text: "+4 ทอง", style: "gold" }]);
+  expect(gainText({ gold: 4, xp: 0, at: { x: 1, y: 2 } })).toEqual([{ text: "+4 ทอง", style: "gold" }]);
+  expect(gainText({ gold: -10 })).toEqual([]);
 });

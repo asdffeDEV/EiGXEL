@@ -14,21 +14,23 @@ export interface MonsterDef {
   restMs: number;
   /** ตีโดนแล้วติดแผลฉกรรจ์ */
   wounds?: true;
+  /** โดนตีแล้วพวกเดียวกันในระยะนี้เข้ามาช่วย */
+  pack?: number;
   stats: (level: number) => Partial<Stats>;
 }
 
 export const MONSTERS = {
   slime: {
     name: "สไลม์", levels: [1, 3], speed: 35, aggro: 0, reach: 18, radius: 7, windupMs: 500, restMs: 1500,
-    stats: (l) => ({ hp: 24 + 10 * l, atk: 4 + 1.5 * l }),
+    stats: (l) => ({ hp: 26 + 11 * l, atk: 5.2 + 2 * l }),
   },
   wolf: {
-    name: "หมาป่า", levels: [3, 6], speed: 70, aggro: 80, reach: 22, radius: 9, windupMs: 400, restMs: 1200,
-    stats: (l) => ({ hp: 30 + 12 * l, atk: 5 + 2 * l, def: 2, dodge: 0.15 }),
+    name: "หมาป่า", levels: [3, 6], speed: 70, aggro: 80, reach: 22, radius: 9, windupMs: 400, restMs: 1000, pack: 90,
+    stats: (l) => ({ hp: 36 + 14 * l, atk: 8.5 + 3.4 * l, def: 2, dodge: 0.15 }),
   },
   goblin: {
-    name: "ก็อบลิน", levels: [6, 8], speed: 60, aggro: 90, reach: 22, radius: 8, windupMs: 450, restMs: 1300, wounds: true,
-    stats: (l) => ({ hp: 45 + 14 * l, atk: 6 + 2.4 * l, def: 10, dodge: 0.03 }),
+    name: "ก็อบลิน", levels: [6, 8], speed: 60, aggro: 90, reach: 22, radius: 8, windupMs: 450, restMs: 1100, wounds: true, pack: 90,
+    stats: (l) => ({ hp: 54 + 17 * l, atk: 10.2 + 4.1 * l, def: 10, dodge: 0.03 }),
   },
 } satisfies Record<string, MonsterDef>;
 export type MonsterKind = keyof typeof MONSTERS;

@@ -31,6 +31,8 @@ export class Monster {
   facing: string = "down";
   /** ดาเมจสะสมต่อบัญชี ใช้แบ่ง EXP */
   readonly damageBy = new Map<string, number>();
+  /** เรียกพวกมาช่วยแล้ว หรือถูกเรียกมา จึงไม่เรียกต่อ */
+  calledHelp = false;
   private mode: Mode = "idle";
   private target: Fighter | undefined;
   private modeUntil = 0;
@@ -55,6 +57,9 @@ export class Monster {
 
   /** ตัวที่กำลังกลับบ้านตีไม่เข้า */
   get hittable(): boolean { return this.mode !== "return" && this.hp > 0; }
+
+  /** กำลังไล่ใครอยู่ */
+  get busy(): boolean { return this.target !== undefined; }
 
   provoke(by: Fighter): void {
     if (this.target) return;
@@ -91,6 +96,7 @@ export class Monster {
 
   private goHome(): void {
     this.target = undefined;
+    this.calledHelp = false;
     this.hp = this.stats.hp;
     this.damageBy.clear();
     this.setMode("return");
