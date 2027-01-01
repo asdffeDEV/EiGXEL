@@ -111,6 +111,67 @@ credit([save(slash_front, "knight/sword-slash-front.png"), save(slash_back, "kni
         save(carried, "knight/sword-walk-front.png"), save(walk_back, "knight/sword-walk-back.png")],
        "Universal LPC Spritesheet Character Generator: weapon/sword/longsword", ulpc_authors(SWORD + listed for listed in sword_files.values()), ULPC_REPO, "OGA-BY 3.0", "รวมท่าเดินกับท่าล้ม")
 
+# ---------- นักธนูและนักเวท ----------
+# แผ่น 13x13 ช่อง แถวเดียวกับอัศวิน ท่าโจมตีกว้างกว่า: ยิงธนู 13 ภาพ แทงไม้เท้า 8 ภาพ
+def tinted(img, color):
+    if not color:
+        return img
+    alpha = img.getchannel("A")
+    value = ImageOps.autocontrast(img.convert("L"), mask=alpha.point(lambda a: 255 if a else 0)).point(lambda v: 90 + v * 165 // 255)
+    return Image.merge("RGBA", (*(value.point(lambda v, c=c: min(255, v * c * 14 // 2550)) for c in color), alpha))
+
+
+def caster(job, attack, body):
+    poses = {"walk": 0, "idle": 256, attack: 512, "hurt": 768}
+
+    def stack(parts):
+        sheet = Image.new("RGBA", (832, 832))
+        for part, color in parts:
+            one = Image.new("RGBA", (832, 832))
+            for pose, y in poses.items():
+                one.alpha_composite(ulpc(f"{part}/{pose}.png"), (0, y))
+            sheet.alpha_composite(tinted(one, color))
+        return sheet
+
+    def add(name, parts, finish, changes):
+        credit([save(finish(stack(parts)), f"{job}/{name}.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(p for p, _ in parts),
+               ulpc_authors(f"{p}/{pose}.png" for p, _ in parts for pose in poses), ULPC_REPO, "OGA-BY 3.0", changes)
+
+    add("body", body, lambda sheet: sheet, "รวมชั้นภาพเป็นแผ่นเดียวและย้อมสีเสื้อผ้า")
+    add("cloak-back", [("cape/solid/bg", None)], grey, CAPE)
+    add("cloak-front", [("cape/solid/fg", None), ("hat/cloth/hood/adult", None)], grey, CAPE)
+
+
+SHIRT = "torso/clothes/longsleeve/longsleeve2/male"
+caster("archer", "shoot", [("body/bodies/male", None), ("legs/pants/male", (74, 64, 50)), ("feet/boots/fold/male", (88, 62, 42)), (SHIRT, (104, 96, 72)),
+                           ("torso/armour/leather/male", None), ("arms/bracers/male", (96, 68, 44)), ("head/heads/human/male", None)])
+caster("mage", "thrust", [("body/bodies/male", None), ("legs/skirts/plain/male", (58, 54, 76)), ("feet/boots/fold/male", (60, 50, 60)), (SHIRT, (70, 66, 92)),
+                          ("arms/hands/gloves/male", (150, 126, 80)), ("head/heads/human/male", None), ("beards/beard/medium", (190, 186, 178))])
+
+BOW, STAFF, ARROW = "weapon/ranged/bow/normal/", "weapon/magic/gnarled/", "weapon/ranged/bow/arrow/shoot"
+held = {}
+for side, ground in (("back", "background"), ("front", "foreground")):
+    held["archer", "walk", side] = (BOW + f"walk/{ground}/normal.png", BOW + f"walk/{ground}/walk_128.png")
+    held["archer", "attack", side] = (BOW + f"universal/{ground}/shoot/normal.png", BOW + f"universal/{ground}/shoot.png")
+    held["mage", "walk", side] = (STAFF + f"universal/{ground}/walk/gnarled.png", STAFF + f"universal/{ground}/walk.png")
+    held["mage", "attack", side] = (STAFF + f"thrust/{ground}/gnarled.png", STAFF + f"thrust/{ground}/thrust_oversize.png")
+for (job, pose, side), (file, listed) in held.items():
+    sheet, used = ulpc(file, listed), [listed]
+    if (job, pose, side) == ("archer", "attack", "front"):
+        sheet.alpha_composite(ulpc(ARROW + "/arrow.png", ARROW + ".png"))
+        used.append(ARROW + ".png")
+    credit([save(sheet, f"{job}/weapon-{pose}-{side}.png")], "Universal LPC Spritesheet Character Generator: " + ", ".join(used),
+           ulpc_authors(used), ULPC_REPO, "OGA-BY 3.0", "ไม่ได้ดัดแปลง" if len(used) == 1 else "รวมคันธนูกับลูกธนู")
+
+# ถุงธนูอยู่หน้าสุด ไม่มีท่ายืน ใช้ภาพแรกของท่าเดิน
+quiver = Image.new("RGBA", (832, 832))
+QUIVER = {"walk": 0, "shoot": 512, "hurt": 768}
+for pose, y in QUIVER.items():
+    quiver.alpha_composite(ulpc(f"quiver/{pose}/quiver.png", f"quiver/{pose}.png"), (0, y))
+for column in (0, 1):
+    quiver.alpha_composite(quiver.crop((0, 0, 64, 256)), (column * 64, 256))
+credit([save(quiver, "archer/quiver.png")], "Universal LPC Spritesheet Character Generator: quiver", ulpc_authors(f"quiver/{p}.png" for p in QUIVER), ULPC_REPO, "OGA-BY 3.0", "รวมท่าเป็นแผ่นเดียว")
+
 # ---------- พ่อค้า ----------
 # ยืนหันลงท่าเดียว: ช่องแรกของแถว 2 ในแผ่นท่ายืน
 MERCHANT = ["cape/solid/bg", "body/bodies/male", "legs/pants/male", "feet/boots/fold/male", "torso/clothes/longsleeve/longsleeve2/male",
@@ -133,7 +194,10 @@ CRAWL = "https://raw.githubusercontent.com/crawl/tiles/a6ea1655db5c044829d9eea19
 ICONS = {"dagger": "weapon/short_sword1", "falchion": "weapon/falchion1", "longsword": "weapon/long_sword1", "greatsword": "weapon/greatsword1",
          "leather": "armour/leather_armour1", "ring-mail": "armour/ring_mail1", "scale-mail": "armour/scale_mail1", "plate": "armour/plate1",
          "ruby-ring": "ring/ruby", "blue-amulet": "amulet/celtic_blue", "legend-weapon": "weapon/scimitar1", "legend-armor": "armour/gold_dragon_armour",
-         "legend-trinket": "amulet/face1_gold", "potion": "potion/ruby", "coins": "gold/10"}
+         "legend-trinket": "amulet/face1_gold", "potion": "potion/ruby", "coins": "gold/10",
+         "shortbow": "weapon/ranged/shortbow1", "war-bow": "weapon/ranged/shortbow2", "longbow": "weapon/ranged/longbow1", "great-bow": "weapon/ranged/longbow2",
+         "legend-bow": "weapon/artefact/urand_storm_bow", "hook-staff": "staff/staff00", "ember-staff": "staff/staff03", "bone-staff": "staff/staff06",
+         "sun-staff": "staff/staff08", "legend-staff": "weapon/artefact/spwpn_staff_of_olgreb"}
 unclear = fetch(CRAWL + "TILES_UNDER_UNKNOWN_LICENSE.md").decode("utf-8")
 unclear = {line.strip(" -\t\r").split("/")[-1] for line in unclear.splitlines() if line.strip().endswith(".png")}
 files = []
