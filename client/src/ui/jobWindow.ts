@@ -22,7 +22,8 @@ export class JobWindow {
     close.onclick = later.onclick = () => this.close();
     this.buttons = Object.fromEntries(JOBS.map((job) => {
       const button = el("button", { type: "button" });
-      button.onclick = () => this.press(job);
+      // ปล่อยโฟกัส ไม่งั้น Enter ที่ใช้เปิดแชตจะกลายเป็นกดยืนยัน
+      button.onclick = () => { button.blur(); this.press(job); };
       return [job, button];
     })) as Record<Job, HTMLButtonElement>;
     this.node = el("section", { className: "window jobs", ariaLabel: "เลือกอาชีพ", hidden: true },

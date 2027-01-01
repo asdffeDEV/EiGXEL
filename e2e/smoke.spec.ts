@@ -431,6 +431,11 @@ test("เลือกนักธนู ยิงสไลม์จากระ�
   await chooser.getByRole("button", { name: "เลือกนักธนู" }).dblclick();
   await page.waitForTimeout(600);
   await expect(skill).toBeHidden();
+  // Enter คือเปิดแชต ต้องไม่กลายเป็นกดยืนยันปุ่มที่เพิ่งคลิก
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("ข้อความแชต")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(skill).toBeHidden();
   await chooser.getByRole("button", { name: "ยืนยันเป็นนักธนู" }).click();
   await expect(chooser).toBeHidden();
   await expect(skill).toBeVisible();
