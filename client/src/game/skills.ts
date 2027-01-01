@@ -9,9 +9,11 @@ const FACING: Record<string, number> = { right: 0, down: Math.PI / 2, left: Math
  * ทิศของสกิล: ทางที่กำลังฟัน ทางที่เดิน หรือทางหน้าตัวละคร ตามลำดับ
  * พุ่งชนให้ทางที่เดินมาก่อน เพราะตอนออโต้ตัวละครหันหามอนสเตอร์ตลอด จะพุ่งหนีไม่ได้
  */
-export function skillAngle(slot: SkillSlot, { dx, dy }: { dx: Axis; dy: Axis }, swing: number | undefined, facing: string): number {
+export function skillAngle(slot: SkillSlot, { dx, dy }: { dx: Axis; dy: Axis }, swing: number | undefined, facing: string, job: Job = "sword"): number {
   const walk = dx !== 0 || dy !== 0 ? Math.atan2(dy, dx) : undefined;
-  return (slot === 2 ? walk ?? swing : swing ?? walk) ?? FACING[facing]!;
+  if (slot !== 2) return swing ?? walk ?? FACING[facing]!;
+  // กระโดดถอยไปด้านหลัง นอกนั้นไปข้างหน้า
+  return walk ?? (swing ?? FACING[facing]!) + (job === "archer" ? Math.PI : 0);
 }
 
 /** คูลดาวน์ที่ผู้เล่นเห็น และการพุ่งล่วงหน้า เซิร์ฟเวอร์ยังเป็นผู้ตัดสิน */

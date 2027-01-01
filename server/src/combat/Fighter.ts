@@ -82,7 +82,8 @@ export class Fighter {
     if (dashing) {
       this.dash.left--;
       this.trail.push({ x: this.x, y: this.y });
-      this.facing = facingOf(Math.cos(this.dash.angle), Math.sin(this.dash.angle));
+      // กระโดดถอยยังหันหน้าหาศัตรู
+      if (this.job !== "archer") this.facing = facingOf(Math.cos(this.dash.angle), Math.sin(this.dash.angle));
     } else if (dx !== 0) this.facing = dx > 0 ? "right" : "left";
     else if (dy !== 0) this.facing = dy > 0 ? "down" : "up";
   }

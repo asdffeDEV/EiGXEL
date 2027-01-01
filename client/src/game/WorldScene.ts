@@ -1,5 +1,5 @@
 import {
-  BASIC_ATTACK, type FxEvent, GATE_RANGE, type GameMap, type HealEvent, type LootEvent, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf,
+  ATTACK, type FxEvent, GATE_RANGE, type GameMap, type HealEvent, type LootEvent, type Job, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf, jobOf,
 } from "@mmo/shared";
 import * as Phaser from "phaser";
 import type { GameRoom, PlayerView } from "../net/connection.ts";
@@ -8,7 +8,7 @@ import { gainText } from "../ui/itemText.ts";
 import type { Aim } from "./aim.ts";
 import type { AutoAttack } from "./autoAttack.ts";
 import { Atmosphere } from "./Atmosphere.ts";
-import { Avatar, loadKnight } from "./Avatar.ts";
+import { Avatar, loadHeroes } from "./Avatar.ts";
 import { cameraZoom } from "./camera.ts";
 import { Creature, loadCreatures } from "./Creature.ts";
 import { Effects } from "./Effects.ts";
@@ -16,9 +16,9 @@ import { FloatingText } from "./FloatingText.ts";
 import type { Keyboard } from "./keyboard.ts";
 import { MapView, loadMerchant, loadTheme } from "./MapView.ts";
 import { Predictor } from "./prediction.ts";
+import { ShotView } from "./ShotView.ts";
 import { Skills, skillAngle } from "./skills.ts";
 import { themeOf } from "./themes/index.ts";
-import { walkFrame } from "./walkCycle.ts";
 
 const TICK_MS = 1000 / TICK_RATE;
 const AIM_INTERVAL_MS = 100;
@@ -45,6 +45,7 @@ export class WorldScene extends Phaser.Scene {
   private readonly dead = new Set<string>();
   private floating!: FloatingText;
   private effects!: Effects;
+  private shots!: ShotView;
   private readonly calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private sentAim = { attacking: false, angle: 0, at: -Infinity };
   private nextSwing = 0;
@@ -61,7 +62,7 @@ export class WorldScene extends Phaser.Scene {
   preload(): void {
     this.load.on("loaderror", () => this.failLoading(new Error("โหลดภาพไม่สำเร็จ กำลังลองใหม่...")));
     for (const theme of new Set(Object.values(ZONES).map((zone) => themeOf(zone.theme)))) loadTheme(this, theme);
-    loadKnight(this);
+    loadHeroes(this);
     loadMerchant(this);
     loadCreatures(this);
   }
@@ -70,7 +71,11 @@ export class WorldScene extends Phaser.Scene {
     if (this.load.totalFailed > 0) return;
     this.cameras.main.setRoundPixels(true);
     this.floating = new FloatingText(this, this.calm);
-    this.effects = new Effects(this);
+    this.effects = new Effects(this, this.calm);
+    this.shots = new ShotView(this, (at, kind, burst) => {
+      if (burst) this.effects.burst(at, burst);
+      else this.effects.spark(at, kind === "bolt" ? 0xc9a8ff : 0xf0dca8);
+    });
     this.scale.on("resize", () => this.fit());
     this.markCreated();
   }
@@ -109,6 +114,7 @@ export class WorldScene extends Phaser.Scene {
     this.creatures.clear();
     this.corpses = [];
     this.dead.clear();
+    this.shots.clear();
     this.skills = new Skills();
     this.skills.haste = this.stats?.haste ?? 0;
     this.facing = "down";
@@ -122,6 +128,7 @@ export class WorldScene extends Phaser.Scene {
       state.players.forEach((player, id) => {
         if (id === room.sessionId) {
           this.predictor ??= new Predictor(this.map, player, player.lastSeq);
+          this.predictor.job = this.skills.job = jobOf(player.job);
           this.predictor.reconcile(player, player.lastSeq);
         } else {
           this.avatars.get(id)?.track.push(player, now);
@@ -153,12 +160,14 @@ export class WorldScene extends Phaser.Scene {
     const me = this.me;
     if (!me || me.dead || !this.online) return;
     const { attacking, angle: swing } = this.sentAim;
-    const angle = skillAngle(slot, this.keyboard.direction(), attacking ? swing : undefined, this.facing);
+    const angle = skillAngle(slot, this.keyboard.direction(), attacking ? swing : undefined, this.facing, this.job);
     if (slot === 2) this.skills.pressDash(angle, performance.now());
     else this.room!.send("skill", { slot, angle });
   }
 
   cooldown(slot: SkillSlot): number { return this.skills.remaining(slot, performance.now()); }
+
+  private get job(): Job { return jobOf(this.me?.job ?? null); }
 
   private get me(): PlayerView | undefined { return this.room?.state?.players?.get(this.room.sessionId); }
 
@@ -182,15 +191,16 @@ export class WorldScene extends Phaser.Scene {
       const { dx, dy } = canAct ? this.keyboard.direction() : { dx: 0 as const, dy: 0 as const };
       const dash = canAct ? this.skills.nextDash(me, now) : undefined;
       if (dash !== undefined) {
-        this.facing = facingOf(Math.cos(dash), Math.sin(dash));
-        this.effects.ghost(predictor.renderPosition(1), walkFrame(this.facing, 8, true, now));
+        // กระโดดถอยยังหันหน้าหาศัตรู
+        if (this.job !== "archer") this.facing = facingOf(Math.cos(dash), Math.sin(dash));
+        this.effects.ghost(predictor.renderPosition(1), this.job, this.facing);
       } else if (dx !== 0) this.facing = dx > 0 ? "right" : "left";
       else if (dy !== 0) this.facing = dy > 0 ? "down" : "up";
       const input: MoveInput | null = predictor.tick(dx, dy, dash);
       if (input) room.send("move", input);
     }
     // กดเมาส์ค้างอยู่ให้ฟันตามเมาส์ก่อนออโต้เสมอ
-    const auto = canAct && !this.aim.attacking ? this.auto.target(predictor.renderPosition(1), room.state.monsters.values()) : undefined;
+    const auto = canAct && !this.aim.attacking ? this.auto.target(predictor.renderPosition(1), room.state.monsters.values(), this.job, this.map) : undefined;
     this.attack(canAct && (this.aim.attacking || auto !== undefined), now, auto);
 
     const present = new Set<string>();
@@ -213,6 +223,7 @@ export class WorldScene extends Phaser.Scene {
     });
     for (const id of [...this.avatars.keys()]) if (!present.has(id)) this.removeAvatar(id);
     this.updateCreatures(room, now);
+    this.shots.update(now);
     this.floating.update(now);
   }
 
@@ -253,8 +264,9 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!attacking) return;
     this.facing = facingOf(Math.cos(angle), Math.sin(angle));
-    if (now < this.nextSwing) return;
-    this.nextSwing = now + attackIntervalMs(BASIC_ATTACK.intervalMs, this.stats?.attackSpeed ?? 0).ms;
+    // อาชีพยิงไกลเล่นท่าตอนเซิร์ฟเวอร์ยิงจริง ท่าจึงตรงกับกระสุนและไม่ง้างค้างตอนเดิน
+    if (ATTACK[this.job].shot || now < this.nextSwing) return;
+    this.nextSwing = now + attackIntervalMs(ATTACK[this.job].intervalMs, this.stats?.attackSpeed ?? 0).ms;
     this.avatars.get(this.room!.sessionId)?.swing(angle, now);
   }
 
@@ -292,8 +304,14 @@ export class WorldScene extends Phaser.Scene {
         const { id, angle, skill } = event;
         const avatar = this.avatars.get(id);
         if (id === mine && skill) this.skills.confirmed(skill, now);
+        if (!avatar) return;
+        const job = jobOf(this.room!.state.players.get(id)?.job ?? null);
+        if (job !== "sword") {
+          if (skill !== 2) avatar.swing(angle, now);
+          return;
+        }
         // ท่าฟันธรรมดาของตัวเองเล่นไปแล้วตอนกด
-        if (!avatar || skill === 3 || (id === mine && !skill)) return;
+        if (skill === 3 || (id === mine && !skill)) return;
         if (skill !== 2) avatar.swing(angle, now);
         if (skill === 1) this.effects.cleave(avatar, angle);
         return;
@@ -309,6 +327,9 @@ export class WorldScene extends Phaser.Scene {
         if (to === mine && !this.calm) this.cameras.main.shake(110, 0.0025);
         return;
       }
+      case "shot": return this.shots.add(event, now);
+      case "shotEnd": return this.shots.end(event);
+      case "area": return this.effects.area(event);
       case "level": {
         const avatar = this.avatars.get(event.id);
         if (avatar) say(`เลเวล ${event.level}!`, "level", { x: avatar.x, y: avatar.y - 32 });

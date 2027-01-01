@@ -75,3 +75,21 @@ it("เร่งสกิล 100% คูลดาวน์ที่เห็น�
   skills.pressDash(1, DASH_SKILL.cooldownMs / 2);
   expect(skills.nextDash(me, DASH_SKILL.cooldownMs / 2)).toBe(1);
 });
+
+it("กระโดดถอย: เดินอยู่ไปทางที่เดิน ยืนอยู่ถอยหลัง กำลังยิงถอยตรงข้ามเป้า ส่วนวาร์ปไปข้างหน้า", () => {
+  expect(skillAngle(2, { dx: -1, dy: 0 }, 0.7, "right", "archer")).toBeCloseTo(LEFT, 5);
+  expect(Math.cos(skillAngle(2, still, undefined, "right", "archer"))).toBeCloseTo(-1, 5);
+  const away = skillAngle(2, still, 0.7, "right", "archer");
+  expect([Math.cos(away), Math.sin(away)].map((v) => v.toFixed(5))).toEqual([-Math.cos(0.7), -Math.sin(0.7)].map((v) => v.toFixed(5)));
+  expect(skillAngle(1, still, 0.7, "right", "archer")).toBe(0.7);
+  expect(skillAngle(2, still, undefined, "right", "mage")).toBeCloseTo(0, 5);
+});
+
+it("วาร์ปใช้ก้าวเดียว และคูลดาวน์ของอาชีพ", () => {
+  const skills = new Skills();
+  skills.job = "mage";
+  skills.pressDash(1.5, 0);
+  expect([skills.nextDash(me, 50), skills.nextDash(me, 100)]).toEqual([1.5, undefined]);
+  skills.confirmed(1, 0);
+  expect(skills.remaining(1, 0)).toBe(SKILLS.mage[0].cooldownMs);
+});
