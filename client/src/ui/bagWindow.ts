@@ -1,4 +1,4 @@
-import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type Job, type ShopAction, sellPrice } from "@mmo/shared";
+import { BAG_SIZE, type BagAction, type BagEvent, ITEM_SLOTS, type Item, type ItemSlot, type Job, type ShopAction, canWear, sellPrice } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { itemCell, itemDetail } from "./itemView.ts";
@@ -91,7 +91,8 @@ export class BagWindow {
 
   private actions(item: Item): HTMLElement {
     const stuck = item.on && this.bag!.items.filter((i) => !i.on).length >= BAG_SIZE;
-    const wear = el("button", { type: "button", className: "primary", disabled: stuck }, stuck ? "กระเป๋าเต็ม ถอดไม่ได้" : item.on ? "ถอด" : "ใส่");
+    const fits = canWear(item, this.job);
+    const wear = el("button", { type: "button", className: "primary", disabled: stuck || !fits }, !fits ? "อาชีพนี้ใส่ไม่ได้" : stuck ? "กระเป๋าเต็ม ถอดไม่ได้" : item.on ? "ถอด" : "ใส่");
     wear.onclick = () => this.act({ do: item.on ? "unequip" : "equip", id: item.id });
     const row = el("div", { className: "actions" }, wear);
     if (this.shopping && !item.on) {

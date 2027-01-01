@@ -64,7 +64,7 @@ export class ShopWindow {
     const full = bag.items.filter((item) => !item.on).length >= BAG_SIZE;
     this.body.replaceChildren(
       el("article", {}, iconImage("potion"), el("div", {}, el("strong", {}, `ยา ขวดละ ${POTION.price} ทอง`), el("small", {}, `ฟื้น HP ${POTION.heal * 100}%  มี ${bag.potions}/${MAX_POTIONS} ขวด`)), potions(1), potions(5)),
-      ...shopStock(this.level).map((stock) => {
+      ...shopStock(this.level, this.job).map((stock) => {
         const price = buyPrice(stock.level);
         const title = `${itemName(stock, this.job)} Lv.${stock.level}`;
         return el("article", {}, iconImage(itemIcon(stock, this.job)), el("div", {}, el("strong", {}, title), el("small", {}, statSummary(stock))),

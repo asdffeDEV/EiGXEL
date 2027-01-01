@@ -4,6 +4,7 @@ import { type CharacterData, PgCharacterRepo } from "../src/characters/repo.ts";
 import { CharacterSaver } from "../src/characters/saver.ts";
 import { Accounts } from "../src/auth/accounts.ts";
 import { useTestDb } from "./testDb.ts";
+import { parseItems } from "../src/characters/items.ts";
 
 const at = (x: number): CharacterData => ({ accountId: "1", zone: "town", x, y: 0, level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [], job: null });
 
@@ -110,7 +111,7 @@ it("เซฟลงฐานข้อมูลแล้วโหลดกลั�
   const { data, token } = await repo.claim(accountId);
   expect(data).toMatchObject({ accountId, zone: "town", level: 1, xp: 0, hp: null, mana: null, gold: 0, potions: 3, items: [], unknownItems: [], job: null });
   const next: CharacterData = {
-    accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12, gold: 340, potions: 7, items: [sword, { ...sword, id: "b", slot: "armor", on: false }], unknownItems: [], job: "archer",
+    accountId, zone: "field", x: 123.5, y: 44.25, level: 3, xp: 120, hp: 50.5, mana: 12, gold: 340, potions: 7, items: [sword, { ...sword, id: "b", slot: "armor", on: false }, { ...sword, id: "c", job: "mage", on: false }], unknownItems: [], job: "archer",
   };
   expect(await repo.save(next, token)).toBe(true);
   expect((await repo.claim(accountId)).data).toEqual(next);
@@ -156,4 +157,9 @@ it("อาชีพที่รุ่นนี้ไม่รู้จักเ�
   expect(data.job).toBe("ninja");
   await repo.save({ ...data, level: 2 }, token);
   expect(await t.db.query("select level, job from characters")).toEqual([{ level: 2, job: "ninja" }]);
+});
+
+it("อาวุธของอาชีพที่รุ่นนี้ยังไม่มีถูกเก็บไว้ทั้งก้อน และใส่ซ้อนช่องเดียวกันเหลือชิ้นเดียว", () => {
+  const future = { ...sword, id: "z", job: "priest" };
+  expect(parseItems([sword, future, { ...sword, id: "twin" }])).toEqual({ items: [sword, { ...sword, id: "twin", on: false }], unknownItems: [future] });
 });

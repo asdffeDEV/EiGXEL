@@ -1,5 +1,6 @@
+import { JOBS, type Job } from "../combat/jobs.ts";
 import type { Stats } from "../combat/stats.ts";
-import { DROP_CHANCE, ITEM_SLOTS, type Item, type ItemSlot, RARITIES, RARITY_ORDER, type Rarity } from "./items.ts";
+import { DROP_CHANCE, ITEM_SLOTS, type Item, type ItemSlot, OWN_WEAPON_SHARE, RARITIES, RARITY_ORDER, type Rarity } from "./items.ts";
 
 /** ค่าพิเศษ = สุ่ม from ถึง to คูณ step */
 export const BONUSES: readonly { stat: keyof Stats; from: number; to: number; step: number }[] = [
@@ -28,7 +29,14 @@ function rollRarity(random: Random): Rarity {
   return "common";
 }
 
-export function rollItem(level: number, random: Random, newId: () => string): Item {
+/** โอกาสคิดจากรายชื่ออาชีพ เพิ่มอาชีพใหม่แล้วแบ่งให้เอง */
+export function rollJob<T extends string>(own: T, random: Random, jobs: readonly T[]): T {
+  const others = jobs.filter((job) => job !== own);
+  return others.length === 0 || random() < OWN_WEAPON_SHARE ? own : pick(others, random);
+}
+
+/** job = อาชีพของคนที่ได้ของ */
+export function rollItem(level: number, job: Job, random: Random, newId: () => string): Item {
   const rarity = rollRarity(random);
   const slot = pick(ITEM_SLOTS, random);
   const { multiplier, bonuses } = RARITIES[rarity];
@@ -39,15 +47,15 @@ export function rollItem(level: number, random: Random, newId: () => string): It
     // ปัดเศษจากการคูณทศนิยม เช่น 3 x 0.01
     stats[stat] = Number(((from + Math.floor(random() * (to - from + 1))) * step).toFixed(3));
   }
-  return { id: newId(), slot, level, rarity, stats, on: false };
+  return { id: newId(), slot, ...(slot === "weapon" && { job: rollJob(job, random, JOBS) }), level, rarity, stats, on: false };
 }
 
 /** undefined = ไม่ดรอป */
-export const rollDrop = (monsterLevel: number, random: Random, newId: () => string): Item | undefined =>
-  random() < DROP_CHANCE ? rollItem(monsterLevel, random, newId) : undefined;
+export const rollDrop = (monsterLevel: number, job: Job, random: Random, newId: () => string): Item | undefined =>
+  random() < DROP_CHANCE ? rollItem(monsterLevel, job, random, newId) : undefined;
 
 /** ของธรรมดาในร้าน ค่าไม่สุ่ม กันคนดวงไม่ดีไปต่อไม่ได้ */
-export function shopStock(playerLevel: number): Omit<Item, "id" | "on">[] {
+export function shopStock(playerLevel: number, job: Job): Omit<Item, "id" | "on">[] {
   const level = [7, 4].find((tier) => playerLevel >= tier) ?? 1;
-  return ITEM_SLOTS.map((slot) => ({ slot, level, rarity: "common", stats: mainStats(slot, level, "atk", () => 1) }));
+  return ITEM_SLOTS.map((slot) => ({ slot, ...(slot === "weapon" && { job }), level, rarity: "common", stats: mainStats(slot, level, "atk", () => 1) }));
 }

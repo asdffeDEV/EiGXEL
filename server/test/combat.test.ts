@@ -235,7 +235,7 @@ describe("ของและการฟื้นฟู", () => {
     expect(me.hp).toBe(playerStats(1).hp);
     me.hp = 50;
     for (let i = 0; i < 10; i++) {
-      me.bag.equip("armor"); me.refreshStats();
+      me.bag.equip("armor", "sword"); me.refreshStats();
       me.bag.unequip("armor"); me.refreshStats();
     }
     expect(me.hp).toBe(50);
@@ -420,4 +420,12 @@ describe("ฝูง", () => {
     try { game.run(TICK, () => facingTo(me, all[1]!)); } finally { MONSTERS.wolf.aggro = aggro; }
     expect(all[2]!.busy).toBe(false);
   });
+});
+
+it("เปลี่ยนอาชีพแล้วอาวุธของอาชีพเดิมหลุดเข้ากระเป๋าและไม่นับค่าพลัง", () => {
+  const sword: Item = { id: "s", slot: "weapon", job: "sword", level: 5, rarity: "common", stats: { atk: 8 }, on: true };
+  const me = new Fighter({ id: "p", accountId: "1", x: 0, y: 0, level: 5, xp: 0, hp: null, mana: null, job: "sword" }, new Bag({ gold: 0, potions: 0, items: [sword] }, () => "x"));
+  me.setJob("archer");
+  expect(me.stats.atk).toBe(playerStats(5, "archer").atk);
+  expect(me.bag.items).toEqual([{ ...sword, on: false }]);
 });

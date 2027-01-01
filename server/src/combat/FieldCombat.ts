@@ -172,7 +172,7 @@ export class FieldCombat {
     for (const fighter of fighters) {
       if ((monster.damageBy.get(fighter.accountId) ?? 0) < monster.stats.hp * REWARD_SHARE) continue;
       const gold = goldForKill(monster.level);
-      const item = rollDrop(monster.level, this.random, randomUUID);
+      const item = rollDrop(monster.level, fighter.job, this.random, randomUUID);
       fighter.bag.earn(gold);
       const xp = fighter.level < MAX_LEVEL ? xpForKill(monster.level) : 0;
       fighter.loot.push({ gold, xp, at: { x: monster.x, y: monster.y }, item, sold: item && fighter.bag.add(item).sold });
