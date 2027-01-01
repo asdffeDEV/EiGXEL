@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  ATTACK, BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, ICE, MAX_LEVEL, RAIN, RESPAWN_MS, REWARD_SHARE, SHOTS, type ShotKind, type SkillSlot, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
+  ATTACK, BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, ICE, MAX_LEVEL, RAIN, RESPAWN_MS, REWARD_SHARE, SHOTS, type ShotKind, type SkillSlot, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, skillPower, slide, xpForKill,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { Monster } from "./Monster.ts";
@@ -95,14 +95,15 @@ export class FieldCombat {
 
   /** สกิล 2 เป็นการเคลื่อนที่ จัดการใน Fighter.step แล้ว */
   private cast(fighter: Fighter, slot: SkillSlot, angle: number, now: number): void {
+    const power = skillPower(fighter.job, slot, fighter.points);
     if (fighter.job === "sword") {
-      if (slot === 1) this.sweep(fighter, angle, CLEAVE, true, now);
+      if (slot === 1) this.sweep(fighter, angle, { ...CLEAVE, multiplier: CLEAVE.multiplier * power }, true, now);
     } else if (fighter.job === "archer") {
-      if (slot === 1) this.fire(fighter, "pierce", angle, SHOTS.pierce.multiplier);
-      if (slot === 3) this.events.push(this.shots.rain(this.rainSpot(fighter, angle), now, { owner: fighter, multiplier: RAIN.multiplier, harmless: this.isSafe(fighter) }));
+      if (slot === 1) this.fire(fighter, "pierce", angle, SHOTS.pierce.multiplier * power);
+      if (slot === 3) this.events.push(this.shots.rain(this.rainSpot(fighter, angle), now, { owner: fighter, multiplier: RAIN.multiplier * power, harmless: this.isSafe(fighter) }));
     } else {
-      if (slot === 1) this.fire(fighter, "fireball", angle, SHOTS.fireball.multiplier);
-      if (slot === 3) this.freeze(fighter, now);
+      if (slot === 1) this.fire(fighter, "fireball", angle, SHOTS.fireball.multiplier * power);
+      if (slot === 3) this.freeze(fighter, ICE.multiplier * power, now);
     }
   }
 
@@ -122,8 +123,8 @@ export class FieldCombat {
     return spot;
   }
 
-  private freeze(fighter: Fighter, now: number): void {
-    const { radius, multiplier, ms } = ICE;
+  private freeze(fighter: Fighter, multiplier: number, now: number): void {
+    const { radius, ms } = ICE;
     this.events.push({ t: "area", kind: "ice", x: fighter.x, y: fighter.y, radius, ms });
     for (const monster of this.monsters.values()) {
       if (distance(fighter, monster) <= radius + monster.def.radius && this.hit(fighter, monster, multiplier, true, now)) monster.slow(now + ms);

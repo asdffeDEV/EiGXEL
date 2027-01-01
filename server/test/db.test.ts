@@ -94,3 +94,24 @@ it("ฐานข้อมูลจากช่วงที่ 3A อัปเก
     await db.close();
   }
 });
+
+it("ฐานข้อมูลก่อนมีตื่นพลังอัปเกรดแล้วเป็น 0 ครั้ง ไม่มีแต้ม และโค้ดรุ่นก่อนเซฟได้โดยไม่แตะ", async () => {
+  const db = await openMemoryDb();
+  try {
+    await db.query("create table schema_migrations (id integer primary key)");
+    for (const { id, sql } of MIGRATIONS.slice(0, 4)) {
+      for (const statement of sql) await db.query(statement);
+      await db.query("insert into schema_migrations values ($1)", [id]);
+    }
+    await db.query(insert, ["nari"]);
+    await db.query("insert into characters (account_id, x, y, level, job) values (1, 40, 50, 10, 'mage')");
+    await migrate(db);
+    const row = () => db.query("select level, job, awakens, points from characters");
+    expect(await row()).toEqual([{ level: 10, job: "mage", awakens: 0, points: {} }]);
+    await db.query(`update characters set awakens = 2, points = '{"atk":1}'`);
+    await db.query("update characters set level = $2, xp = 0, gold = 1, potions = 1, items = '[]', job = 'mage', updated_at = now() where account_id = $1", ["1", 3]);
+    expect(await row()).toEqual([{ level: 3, job: "mage", awakens: 2, points: { atk: 1 } }]);
+  } finally {
+    await db.close();
+  }
+});

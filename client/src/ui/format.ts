@@ -5,3 +5,6 @@ export function formatNumber(n: number): string {
   for (const [size, unit] of UNITS) if (n >= size) return `${Math.floor(n / (size / 10)) / 10}${unit}`;
   return String(Math.floor(n));
 }
+
+/** ชื่อพร้อมจำนวนครั้งที่ตื่นพลัง */
+export const starred = (name: string, awakens: number): string => (awakens > 0 ? `★${awakens} ${name}` : name);

@@ -11,6 +11,7 @@ export const FOOTPRINT = {
   house: { w: 5, h: 4 },
   gate: { w: 6, h: 2 },
   fountain: { w: 2, h: 2 },
+  altar: { w: 1, h: 1 },
   pine: { w: 1, h: 1 },
   barrel: { w: 1, h: 1 },
   grave: { w: 1, h: 1 },
@@ -45,6 +46,8 @@ export interface GameMap {
   spawns: SpawnArea[];
   /** จุดที่พ่อค้ายืน ใช้ระยะ GATE_RANGE */
   shop?: Vec & { text: string };
+  /** แท่นตื่นพลัง ใช้ระยะ GATE_RANGE */
+  altar?: Vec & { text: string };
   /** วงที่มอนสเตอร์ไม่เข้า */
   safe?: Vec & { radius: number };
   solid: boolean[];

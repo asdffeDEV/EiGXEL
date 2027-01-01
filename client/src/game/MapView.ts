@@ -35,8 +35,12 @@ export class MapView {
       // เท้าอยู่ที่พิกเซล 61 ของภาพสูง 64 เหมือนผู้เล่น
       this.parts.push(scene.add.image(shop.x, shop.y + 4, MERCHANT).setOrigin(0.5, 61 / 64).setScale(ART_SCALE).setDepth(shop.y));
     }
-    for (const { x, y, text } of [...map.gates, ...(shop ? [{ ...shop, y: shop.y - TILE }] : [])]) {
-      const label = scene.add.text(x, y - TILE, text, {
+    const { altar } = map;
+    // แสงอยู่หลังแท่น
+    if (altar) this.parts.push(scene.add.ellipse(altar.x, altar.y - 16, 22, 36, 0x966ee6, 0.28).setDepth(altar.y - 2), scene.add.ellipse(altar.x, altar.y + 7, 26, 10, 0x966ee6, 0.35).setDepth(altar.y - 2));
+    const spots = [shop, altar].flatMap((spot) => (spot ? [{ ...spot, top: spot.y - TILE }] : []));
+    for (const { x, y, text, top } of [...map.gates.map((gate) => ({ ...gate, top: gate.y })), ...spots]) {
+      const label = scene.add.text(x, top - TILE, text, {
         fontFamily: FONT, fontSize: "7px", color: "#e2d8c3", align: "center", backgroundColor: "#0e0d12cc",
         padding: { x: 5, y: 3 }, wordWrap: { width: 130 },
       }).setOrigin(0.5, 1).setDepth(TEXT_DEPTH + 1).setVisible(false);

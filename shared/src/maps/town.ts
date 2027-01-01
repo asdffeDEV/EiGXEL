@@ -1,7 +1,7 @@
 import { TILE } from "../constants.ts";
 import { type MapObject, type ObjectType, buildMap, torchLights } from "./types.ts";
 
-/** ลานหินทิศตะวันออกของน้ำพุเว้นไว้ให้พ่อค้าและแท่นตื่นพลังในช่วงหลัง */
+/** ลานหินทิศตะวันออกของน้ำพุเป็นที่ของพ่อค้า ทิศตะวันตกเป็นแท่นตื่นพลัง */
 const rows = [
   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
   "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
@@ -53,6 +53,7 @@ const objects = [
   ...place("gate", [5, 10]),
   ...place("house", [33, 14], [27, 30], [35, 30], [15, 30]),
   ...place("fountain", [23, 21]),
+  ...place("altar", [18, 18]),
   ...place("grave", [3, 23], [5, 23], [7, 23], [9, 23], [11, 23], [4, 25], [6, 25], [8, 25], [10, 25]),
   ...place("pine", [12, 13], [15, 13], [10, 16], [4, 14], [3, 18], [44, 18], [37, 17], [2, 26], [12, 27], [44, 25], [40, 24], [36, 23], [21, 29], [11, 33], [44, 31]),
   ...place("barrel", [38, 14], [32, 30], [20, 30], [16, 17]),
@@ -75,5 +76,6 @@ export const TOWN = buildMap({
     { x: 41.5 * TILE, y: 16.5 * TILE, text: "หอคอยยังถูกผนึก" },
   ],
   shop: { x: 31 * TILE, y: 21.5 * TILE, text: "กด E ซื้อขายกับพ่อค้า" },
+  altar: { x: 18.5 * TILE, y: 18.5 * TILE, text: "กด E ที่แท่นตื่นพลัง" },
   spawn: { x: 24 * TILE, y: 23.5 * TILE },
 });

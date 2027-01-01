@@ -18,6 +18,6 @@ export default defineConfig({
     command: "npm run build && npm start",
     url: `http://localhost:${PORT}/healthz`,
     timeout: 90_000,
-    env: { PORT: String(PORT), PGLITE_DIR: mkdtempSync(join(tmpdir(), "mmo-e2e-")), VITE_E2E: "1", E2E_START_GOLD: "200" },
+    env: { PORT: String(PORT), PGLITE_DIR: mkdtempSync(join(tmpdir(), "mmo-e2e-")), VITE_E2E: "1", E2E_START_GOLD: "200", ADMIN_USERNAME: "awakener" },
   },
 });

@@ -87,9 +87,22 @@ it("กระโดดถอย: เดินอยู่ไปทางที�
 
 it("วาร์ปใช้ก้าวเดียว และคูลดาวน์ของอาชีพ", () => {
   const skills = new Skills();
-  skills.job = "mage";
+  skills.setJob("mage");
   skills.pressDash(1.5, 0);
   expect([skills.nextDash(me, 50), skills.nextDash(me, 100)]).toEqual([1.5, undefined]);
   skills.confirmed(1, 0);
   expect(skills.remaining(1, 0)).toBe(SKILLS.mage[0].cooldownMs);
+});
+
+it("แต้มลดคูลดาวน์ท่าพุ่งที่เห็น และเปลี่ยนอาชีพแล้วคูลดาวน์เก่าหาย", () => {
+  const skills = new Skills();
+  skills.points = { skill2: 5, skill1: 5 };
+  skills.confirmed(2, 0);
+  skills.confirmed(1, 0);
+  expect(skills.remaining(2, 0)).toBeCloseTo(DASH_SKILL.cooldownMs * 0.7);
+  expect(skills.remaining(1, 0)).toBe(SKILLS.sword[0].cooldownMs);
+  skills.setJob("sword");
+  expect(skills.remaining(1, 0)).toBeGreaterThan(0);
+  skills.setJob("mage");
+  expect([1, 2, 3].map((slot) => skills.remaining(slot as 1, 0))).toEqual([0, 0, 0]);
 });

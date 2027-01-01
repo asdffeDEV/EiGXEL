@@ -152,7 +152,7 @@ it("ฆ่าแล้วได้ทองและของ ของอยู
   room.send("sync", {});
   other.send("sync", {});
   await vi.waitFor(() => expect([mine.length, theirs.length]).toEqual([1, 1]));
-  expect(mine[0]).toEqual({ gold: 0, potions: 3, items: [], stats: playerStats(1) });
+  expect(mine[0]).toEqual({ gold: 0, potions: 3, items: [], stats: playerStats(1), points: {} });
   const slime = dummy(room, 1);
   const random = vi.spyOn(field().combat as unknown as { random: () => number }, "random").mockReturnValue(0.05);
   room.send("aim", { angle: 0, attacking: true });

@@ -1,7 +1,7 @@
 import {
-  ATTACK, GUARD, type Job, LEAP, jobOf, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, STILL_MS, type SkillInput, type SkillSlot,
-  type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
-  playerStats, POTION, stepInput, withItems, WOUND,
+  ATTACK, GUARD, MAX_LEVEL, type PointKey, type Points, awakenedStats, skillCooldownMs, spendPoint, type Job, LEAP, jobOf, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, STILL_MS, type SkillInput, type SkillSlot,
+  type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, facingOf, lifestealHeal,
+  POTION, stepInput, withItems, WOUND,
 } from "@mmo/shared";
 import { Bag } from "../characters/Bag.ts";
 
@@ -9,6 +9,8 @@ export interface FighterInit {
   id: string; accountId: string; x: number; y: number; level: number; xp: number; hp: number | null; mana: number | null;
   /** null = ยังไม่เลือก เล่นเป็นนักดาบไปก่อน */
   job?: string | null;
+  awakens?: number;
+  points?: Points;
 }
 
 /** ผู้เล่นหนึ่งคนในมุมมองของระบบต่อสู้ */
@@ -25,6 +27,9 @@ export class Fighter {
   /** ค่าที่เซฟ เก็บค่าที่รุ่นนี้ไม่รู้จักไว้ด้วย */
   savedJob: string | null;
   job: Job;
+  awakens: number;
+  /** ไม่แก้ในที่ ตัวเซฟจึงรู้จากการเปลี่ยนค่า */
+  points: Points;
   angle = Math.PI / 2;
   attacking = false;
   online = true;
@@ -58,11 +63,13 @@ export class Fighter {
   /** อาชีพยิงไกลต้องหยุดเดินก่อนจึงยิงธรรมดาได้ */
   private movedAt = -Infinity;
 
-  constructor({ id, accountId, x, y, level, xp, hp, mana, job = null }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
+  constructor({ id, accountId, x, y, level, xp, hp, mana, job = null, awakens = 0, points = {} }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
     [this.id, this.accountId, this.x, this.y, this.level, this.xp] = [id, accountId, x, y, level, xp];
     this.savedJob = job;
     this.job = jobOf(job);
-    this.stats = withItems(playerStats(level, this.job), bag.items);
+    this.awakens = awakens;
+    this.points = points;
+    this.stats = withItems(awakenedStats(level, this.job, this), bag.items);
     this.hp = hp !== null && hp > 0 ? Math.min(hp, this.stats.hp) : this.stats.hp;
     this.mana = mana !== null ? Math.min(Math.max(mana, 0), this.stats.mana) : this.stats.mana;
   }
@@ -114,7 +121,7 @@ export class Fighter {
     const skill = SKILLS[this.job][slot - 1]!;
     if (!this.online || this.level < skill.level || this.mana < skill.mana || now < this.readyAt[slot - 1]!) return false;
     this.mana -= skill.mana;
-    this.readyAt[slot - 1] = now + cooldownMs(skill.cooldownMs, this.stats.haste);
+    this.readyAt[slot - 1] = now + skillCooldownMs(this.job, slot, this.stats.haste, this.points);
     return true;
   }
 
@@ -152,7 +159,34 @@ export class Fighter {
     return true;
   }
 
-  /** null = กลับไปเลือกใหม่ เลือกแล้ว HP และมานาเต็ม */
+  /** เริ่มใหม่ที่เลเวล 1 เปลี่ยนอาชีพแล้วแต้มคืนทั้งหมด คืน false เมื่อยังทำไม่ได้ */
+  awaken(job: Job): boolean {
+    if (this.dead || this.level < MAX_LEVEL) return false;
+    const kept = job === this.savedJob ? this.points : {};
+    [this.level, this.xp] = [1, 0];
+    this.awakens++;
+    this.setJob(job);
+    this.points = kept;
+    this.refreshStats();
+    [this.hp, this.mana] = [this.stats.hp, this.stats.mana];
+    return true;
+  }
+
+  spend(key: PointKey): boolean {
+    const points = this.dead ? undefined : spendPoint(this, key);
+    if (!points) return false;
+    this.points = points;
+    this.refreshStats();
+    return true;
+  }
+
+  resetPoints(): void {
+    if (Object.keys(this.points).length === 0) return;
+    this.points = {};
+    this.refreshStats();
+  }
+
+  /** null = กลับไปเลือกใหม่ เลือกแล้ว HP และมานาเต็ม แต้มคืนเพราะสกิลไม่เหมือนเดิม */
   setJob(job: Job | null): void {
     this.savedJob = job;
     this.job = jobOf(job);
@@ -161,13 +195,14 @@ export class Fighter {
     this.wanted = undefined;
     this.readyAt.fill(0);
     this.bag.takeOffUnfit(this.job);
+    this.points = {};
     this.refreshStats();
     if (job && !this.dead) [this.hp, this.mana] = [this.stats.hp, this.stats.mana];
   }
 
   /** เรียกหลังเปลี่ยนเลเวลหรือของที่ใส่ ไม่ฟื้นอะไรให้ */
   refreshStats(): void {
-    this.stats = withItems(playerStats(this.level, this.job), this.bag.items);
+    this.stats = withItems(awakenedStats(this.level, this.job, this), this.bag.items);
     this.hp = Math.min(this.hp, this.stats.hp);
     this.mana = Math.min(this.mana, this.stats.mana);
   }

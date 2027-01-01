@@ -37,6 +37,13 @@ export class Effects {
     this.grow(shape, 320);
   }
 
+  /** วงแสงตอนตื่นพลัง */
+  awaken({ x, y }: Vec, color: number): void {
+    const ring = this.scene.add.graphics({ x, y }).setDepth(TEXT_DEPTH - 1);
+    ring.fillStyle(color, 0.3).fillCircle(0, 0, 60).lineStyle(3, color, 0.9).strokeCircle(0, 0, 60).lineStyle(1.5, 0xffffff, 0.8).strokeCircle(0, 0, 42);
+    this.grow(ring, 900);
+  }
+
   area({ kind, x, y, radius, ms }: Extract<FxEvent, { t: "area" }>): void {
     if (kind === "ice") {
       const ring = this.scene.add.graphics({ x, y }).setDepth(1);

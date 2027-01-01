@@ -1,4 +1,4 @@
-import { type Axis, type Job, LEAP, SKILLS, SKILL_BUFFER_MS, type SkillSlot, cooldownMs } from "@mmo/shared";
+import { type Axis, type Job, LEAP, type Points, SKILLS, SKILL_BUFFER_MS, type SkillSlot, skillCooldownMs } from "@mmo/shared";
 
 /** รอเซิร์ฟเวอร์ยืนยันการพุ่งนานสุดเท่านี้ */
 const CONFIRM_MS = 1000;
@@ -20,13 +20,23 @@ export function skillAngle(slot: SkillSlot, { dx, dy }: { dx: Axis; dy: Axis }, 
 export class Skills {
   /** เร่งสกิลจากของที่ใส่ */
   haste = 0;
-  job: Job = "sword";
+  points: Points = {};
+  private job: Job = "sword";
   private readonly readyAt = [0, 0, 0];
   private wanted: { angle: number; until: number } | undefined;
   private dash = { left: 0, angle: 0 };
 
+  /** เปลี่ยนอาชีพแล้วเซิร์ฟเวอร์ล้างคูลดาวน์ให้ */
+  setJob(job: Job): void {
+    if (job === this.job) return;
+    this.job = job;
+    this.readyAt.fill(0);
+    this.wanted = undefined;
+    this.dash.left = 0;
+  }
+
   /** เซิร์ฟเวอร์ใช้ท่านี้แล้ว */
-  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + cooldownMs(SKILLS[this.job][slot - 1]!.cooldownMs, this.haste); }
+  confirmed(slot: SkillSlot, now: number): void { this.readyAt[slot - 1] = now + skillCooldownMs(this.job, slot, this.haste, this.points); }
 
   remaining(slot: SkillSlot, now: number): number { return Math.max(0, this.readyAt[slot - 1]! - now); }
 

@@ -6,6 +6,7 @@ export interface PlayerView {
   level: number; xp: number; hp: number; maxHp: number; mana: number; maxMana: number; dead: boolean; guarding: boolean; wounded: boolean;
   /** ว่าง = ยังไม่เลือกอาชีพ */
   job: string;
+  awakens: number;
 }
 export interface MonsterView {
   kind: MonsterKind; level: number; x: number; y: number; facing: string; hp: number; maxHp: number; pose: string; slowed: boolean;

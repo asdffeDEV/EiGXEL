@@ -1,7 +1,7 @@
 import { MAX_LEVEL, xpToNext } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
 import { el } from "./dom.ts";
-import { formatNumber } from "./format.ts";
+import { formatNumber, starred } from "./format.ts";
 
 /** แถบหนึ่งเส้นพร้อมข้อความ */
 class Meter {
@@ -35,14 +35,14 @@ export class StatusBar {
     root.append(el("section", { className: "status", ariaLabel: "สถานะตัวละคร" }, this.level, this.hp.element, this.mana.element), this.xp.element, this.fallen);
   }
 
-  update({ level, hp, maxHp, mana, maxMana, xp, dead, wounded }: PlayerView): void {
-    const title = `เลเวล ${level}`;
+  update({ level, hp, maxHp, mana, maxMana, awakens, xp, dead, wounded }: PlayerView): void {
+    const title = starred(`เลเวล ${level}`, awakens);
     if (this.level.textContent !== title) this.level.textContent = title;
     this.hp.set(hp, maxHp, `HP ${formatNumber(hp)} / ${formatNumber(maxHp)}${wounded ? "  แผลฉกรรจ์" : ""}`);
     this.hp.element.classList.toggle("wounded", wounded);
     this.mana.set(mana, maxMana);
-    const next = xpToNext(level);
-    this.xp.set(xp, next, level >= MAX_LEVEL ? "เลเวลสูงสุดแล้ว" : `EXP ${formatNumber(xp)} / ${formatNumber(next)}`);
+    const next = xpToNext(level, awakens);
+    this.xp.set(xp, next, level >= MAX_LEVEL ? "เลเวลสูงสุดแล้ว ไปที่แท่นตื่นพลังในเมืองได้" : `EXP ${formatNumber(xp)} / ${formatNumber(next)}`);
     this.fallen.hidden = !dead;
   }
 }
