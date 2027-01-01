@@ -341,7 +341,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
     const events = this.combat.tick(now, [...this.seats.values()].filter((seat) => !seat.leaving).map((seat) => seat.fighter));
     if (events.length > 0) this.broadcast("fx", events);
-    this.copyMonsters();
+    this.copyMonsters(now);
     // คนที่กำลังย้ายเซฟเป็นพื้นที่ใหม่แล้ว ห้ามเขียนทับ
     for (const seat of this.seats.values()) if (!seat.leaving) this.settle(seat, now);
   }
@@ -379,12 +379,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     client.send("bag", (seat.sentBag = { gold, potions, items, stats }) satisfies BagEvent);
   }
 
-  private copyMonsters(): void {
+  private copyMonsters(now: number): void {
     const { monsters } = this.state;
     for (const id of [...monsters.keys()]) if (!this.combat.monsters.has(id)) monsters.delete(id);
     for (const [id, m] of this.combat.monsters) {
       const seen = monsters.get(id);
-      const values = { x: m.x, y: m.y, facing: m.facing, hp: m.hp, pose: m.pose };
+      const values = { x: m.x, y: m.y, facing: m.facing, hp: m.hp, pose: m.pose, slowed: m.slowed(now) };
       if (seen) assignChanged(seen, values);
       else monsters.set(id, new MonsterState({ kind: m.kind, level: m.level, maxHp: m.stats.hp, ...values }));
     }

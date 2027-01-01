@@ -1,45 +1,8 @@
-import { type FxEvent, type GameMap, type Item, LEASH, MAX_LEVEL, MONSTERS, TILE, ZONES, buildMap, distance, isBlocked, playerStats, WOUND, xpForKill } from "@mmo/shared";
+import { type FxEvent, type Item, LEASH, MAX_LEVEL, MONSTERS, TILE, ZONES, distance, isBlocked, playerStats, WOUND, xpForKill } from "@mmo/shared";
 import { describe, expect, it } from "vitest";
 import { Bag } from "../src/characters/Bag.ts";
-import { FieldCombat } from "../src/combat/FieldCombat.ts";
+import { TICK, arena, facingTo, hitsOn, setup, spawn } from "./arena.ts";
 import { Fighter } from "../src/combat/Fighter.ts";
-
-const TICK = 50;
-/** ทุ่งโล่งล้วน มอนสเตอร์หนึ่งชนิดตามที่ขอ */
-const arena = (spawns: GameMap["spawns"], safe?: GameMap["safe"]) => buildMap({
-  id: "field", name: "ลานทดสอบ", theme: "x", rows: Array.from({ length: 60 }, () => ".".repeat(60)),
-  objects: [], lights: [], gates: [], spawn: { x: 480, y: 480 }, spawns, safe,
-});
-const spawn = (kind: keyof typeof MONSTERS, level: number, count = 1): GameMap["spawns"] => [{ kind, level: [level, level], count, x: 29, y: 29, w: 2, h: 2 }];
-
-function setup(map: GameMap, random = () => 0.5) {
-  const combat = new FieldCombat(map, { random });
-  let now = 1_000_000;
-  const fighters: Fighter[] = [];
-  const events: FxEvent[] = [];
-  return {
-    combat, fighters, events,
-    get now() { return now; },
-    get monster() { return [...combat.monsters.values()][0]!; },
-    add(id: string, x: number, y: number, level = 5, bag?: Bag) {
-      const fighter = new Fighter({ id, accountId: `acc-${id}`, x, y, level, xp: 0, hp: null, mana: null }, bag);
-      fighters.push(fighter);
-      return fighter;
-    },
-    run(ms: number, each: () => void = () => {}) {
-      const seen: FxEvent[] = [];
-      for (let t = 0; t < ms; t += TICK) {
-        now += TICK;
-        each();
-        seen.push(...combat.tick(now, fighters));
-      }
-      events.push(...seen);
-      return seen;
-    },
-  };
-}
-const facingTo = (f: Fighter, target: { x: number; y: number }) => { f.angle = Math.atan2(target.y - f.y, target.x - f.x); };
-const hitsOn = (events: FxEvent[], id: string) => events.filter((e) => e.t === "hit" && e.to === id);
 
 describe("มอนสเตอร์", () => {
   it("สไลม์ไม่ยุ่งจนโดนตี แล้วไล่ตีกลับ", () => {

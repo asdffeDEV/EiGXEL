@@ -34,6 +34,8 @@ export const MonsterState = schema({
   maxHp: t.uint16(),
   /** walk | attack | return */
   pose: t.string(),
+  /** โดนวงน้ำแข็งอยู่ */
+  slowed: t.boolean(),
 }, "Monster");
 export type MonsterState = SchemaType<typeof MonsterState>;
 

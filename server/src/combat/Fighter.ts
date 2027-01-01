@@ -1,5 +1,5 @@
 import {
-  ATTACK, GUARD, type Job, LEAP, jobOf, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, type SkillInput, type SkillSlot,
+  ATTACK, GUARD, type Job, LEAP, jobOf, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, STILL_MS, type SkillInput, type SkillSlot,
   type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
   playerStats, POTION, stepInput, withItems, WOUND,
 } from "@mmo/shared";
@@ -55,6 +55,8 @@ export class Fighter {
   /** ยอดฟื้นจากดูดเลือดและยาที่ยังไม่ได้บอกเจ้าของ */
   private healed = 0;
   private dash = { left: 0, angle: 0 };
+  /** อาชีพยิงไกลต้องหยุดเดินก่อนจึงยิงธรรมดาได้ */
+  private movedAt = -Infinity;
 
   constructor({ id, accountId, x, y, level, xp, hp, mana, job = null }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
     [this.id, this.accountId, this.x, this.y, this.level, this.xp] = [id, accountId, x, y, level, xp];
@@ -75,6 +77,7 @@ export class Fighter {
       this.casts.push({ slot: 2, angle: dash });
     }
     const dashing = this.dash.left > 0;
+    if (dashing || dx !== 0 || dy !== 0) this.movedAt = now;
     Object.assign(this, stepInput(map, this, dashing ? { dx, dy, dash: this.dash.angle } : { dx, dy }, this.job));
     if (dashing) {
       this.dash.left--;
@@ -97,7 +100,7 @@ export class Fighter {
       const { slot, angle } = this.wanted;
       this.wanted = undefined;
       this.casts.push({ slot, angle });
-      if (slot === 3) this.guardUntil = now + GUARD.ms;
+      if (slot === 3 && this.job === "sword") this.guardUntil = now + GUARD.ms;
     }
     this.guarding = now < this.guardUntil;
     this.wounded = now < this.woundedUntil;
@@ -114,9 +117,10 @@ export class Fighter {
     return true;
   }
 
-  /** ฟันได้ใน tick นี้หรือไม่ ถ้าได้จะเริ่มนับรอบถัดไป คืนตัวคูณดาเมจ */
+  /** ฟันหรือยิงได้ใน tick นี้หรือไม่ ถ้าได้จะเริ่มนับรอบถัดไป คืนตัวคูณดาเมจ */
   takeSwing(now: number): number | undefined {
     if (!this.attacking || this.dead || !this.online || now < this.nextAttackAt) return undefined;
+    if (ATTACK[this.job].shot && now - this.movedAt < STILL_MS) return undefined;
     const { ms, bonus } = attackIntervalMs(ATTACK[this.job].intervalMs, this.stats.attackSpeed);
     // รอบฟันไม่ลงตัวกับ tick จึงทดเศษไปรอบถัดไป ไม่งั้นความเร็วโจมตีที่เพิ่มทีละน้อยไม่มีผล
     const late = now - this.nextAttackAt;

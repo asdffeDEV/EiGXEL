@@ -12,7 +12,7 @@ export function startCrowd(scene: WorldScene, count: number): void {
   });
   const kinds = ["slime", "wolf", "goblin"] as const;
   const monsters = Array.from({ length: 34 }, (_, i) => {
-    const view = { kind: kinds[i % 3]!, level: 5, x: spawn.x - 150 + (i % 9) * 36, y: spawn.y - 70 + Math.floor(i / 9) * 38, facing: "left", hp: 20, maxHp: 50, pose: i % 2 ? "attack" : "walk" };
+    const view = { kind: kinds[i % 3]!, level: 5, x: spawn.x - 150 + (i % 9) * 36, y: spawn.y - 70 + Math.floor(i / 9) * 38, facing: "left", hp: 20, maxHp: 50, pose: i % 2 ? "attack" : "walk", slowed: i % 5 === 0 };
     return { view, creature: new Creature(scene, view, start) };
   });
   const label = document.createElement("output");
