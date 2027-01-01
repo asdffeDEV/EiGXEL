@@ -1,3 +1,4 @@
+import type { Job } from "../combat/jobs.ts";
 import type { Stats } from "../combat/stats.ts";
 
 export const ITEM_SLOTS = ["weapon", "armor", "trinket"] as const;
@@ -45,19 +46,25 @@ export function withItems(base: Stats, items: readonly Item[]): Stats {
   return total;
 }
 
-const LOOKS: Record<"weapon" | "armor", [name: string, icon: string][]> = {
-  weapon: [["มีดสั้น", "dagger"], ["ดาบโค้ง", "falchion"], ["ดาบยาว", "longsword"], ["ดาบใหญ่", "greatsword"]],
-  armor: [["เกราะหนัง", "leather"], ["เกราะห่วง", "ring-mail"], ["เกราะเกล็ด", "scale-mail"], ["เกราะเหล็ก", "plate"]],
+/** อาวุธใช้ได้ทุกอาชีพ ชื่อและภาพตามคนถือ ค่าพลังเท่ากัน */
+const WEAPONS: Record<Job, [name: string, icon: string][]> = {
+  sword: [["มีดสั้น", "dagger"], ["ดาบโค้ง", "falchion"], ["ดาบยาว", "longsword"], ["ดาบใหญ่", "greatsword"]],
+  archer: [["ธนูสั้น", "shortbow"], ["ธนูศึก", "war-bow"], ["ธนูยาว", "longbow"], ["ธนูใหญ่", "great-bow"]],
+  mage: [["ไม้เท้าตะขอ", "hook-staff"], ["ไม้เท้าเพลิง", "ember-staff"], ["ไม้เท้ากระดูก", "bone-staff"], ["ไม้เท้าตะวัน", "sun-staff"]],
 };
-const LEGENDS: Record<ItemSlot, [name: string, icon: string]> = {
-  weapon: ["ดาบเสี้ยวด้ามทอง", "legend-weapon"], armor: ["เกราะมังกรทอง", "legend-armor"], trinket: ["สร้อยหน้าทอง", "legend-trinket"],
+const ARMORS: [name: string, icon: string][] = [["เกราะหนัง", "leather"], ["เกราะห่วง", "ring-mail"], ["เกราะเกล็ด", "scale-mail"], ["เกราะเหล็ก", "plate"]];
+const LEGEND_WEAPONS: Record<Job, [name: string, icon: string]> = {
+  sword: ["ดาบเสี้ยวด้ามทอง", "legend-weapon"], archer: ["ธนูสายฟ้า", "legend-bow"], mage: ["ไม้เท้าพงไพร", "legend-staff"],
+};
+const LEGENDS: Record<"armor" | "trinket", [name: string, icon: string]> = {
+  armor: ["เกราะมังกรทอง", "legend-armor"], trinket: ["สร้อยหน้าทอง", "legend-trinket"],
 };
 
-function look({ slot, level, rarity, stats }: Look): [name: string, icon: string] {
-  if (rarity === "legendary") return LEGENDS[slot];
+function look({ slot, level, rarity, stats }: Look, job: Job): [name: string, icon: string] {
+  if (rarity === "legendary") return slot === "weapon" ? LEGEND_WEAPONS[job] : LEGENDS[slot];
   if (slot === "trinket") return stats.hp === undefined ? ["แหวนทับทิม", "ruby-ring"] : ["สร้อยฟ้า", "blue-amulet"];
-  return LOOKS[slot][Math.min(3, Math.floor((level - 1) / 2))]!;
+  return (slot === "weapon" ? WEAPONS[job] : ARMORS)[Math.min(3, Math.floor((level - 1) / 2))]!;
 }
-export const itemName = (item: Look): string => look(item)[0];
+export const itemName = (item: Look, job: Job = "sword"): string => look(item, job)[0];
 /** ชื่อไฟล์ใน art/items ไม่มีนามสกุล */
-export const itemIcon = (item: Look): string => look(item)[1];
+export const itemIcon = (item: Look, job: Job = "sword"): string => look(item, job)[1];

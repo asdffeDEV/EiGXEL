@@ -125,6 +125,236 @@
  },
  {
   "files": [
+   "archer/body.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: body/bodies/male, legs/pants/male, feet/boots/fold/male, torso/clothes/longsleeve/longsleeve2/male, torso/armour/leather/male, arms/bracers/male, head/heads/human/male",
+  "authors": [
+   "Benjamin K. Smith (BenCreating)",
+   "bluecarrot16",
+   "Durrani",
+   "Eliza Wyatt (ElizaWy)",
+   "ElizaWy",
+   "Evert",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)",
+   "Matthew Krohn (makrohn)",
+   "MuffinElZangano",
+   "Stephen Challener (Redshrike)",
+   "TheraHedwig"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียวและย้อมสีเสื้อผ้า"
+ },
+ {
+  "files": [
+   "archer/cloak-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/solid/bg",
+  "authors": [
+   "JaidynReiman",
+   "Nila122"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
+ },
+ {
+  "files": [
+   "archer/cloak-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/solid/fg, hat/cloth/hood/adult",
+  "authors": [
+   "bluecarrot16",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
+ },
+ {
+  "files": [
+   "mage/body.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: body/bodies/male, legs/skirts/plain/male, feet/boots/fold/male, torso/clothes/longsleeve/longsleeve2/male, arms/hands/gloves/male, head/heads/human/male, beards/beard/medium",
+  "authors": [
+   "Ahmad3366",
+   "Benjamin K. Smith (BenCreating)",
+   "bluecarrot16",
+   "Durrani",
+   "Eliza Wyatt (ElizaWy)",
+   "ElizaWy",
+   "Evert",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)",
+   "Matthew Krohn (makrohn)",
+   "Michael Whitlock (bigbeargames)",
+   "MuffinElZangano",
+   "Pierre Vigier (pvigier)",
+   "Stephen Challener (Redshrike)",
+   "TheraHedwig"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมชั้นภาพเป็นแผ่นเดียวและย้อมสีเสื้อผ้า"
+ },
+ {
+  "files": [
+   "mage/cloak-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/solid/bg",
+  "authors": [
+   "JaidynReiman",
+   "Nila122"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
+ },
+ {
+  "files": [
+   "mage/cloak-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: cape/solid/fg, hat/cloth/hood/adult",
+  "authors": [
+   "bluecarrot16",
+   "JaidynReiman",
+   "Johannes Sjölund (wulax)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "จัดเป็นแผ่นเดียว แปลงเป็นสีเทาและเพิ่มความต่างของแสง เกมย้อมสีตามผู้เล่น"
+ },
+ {
+  "files": [
+   "archer/weapon-walk-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/ranged/bow/normal/walk/background/walk_128.png",
+  "authors": [
+   "Johannes Sjölund (wulax)",
+   "Pierre Vigier (pvigier)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "archer/weapon-attack-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/ranged/bow/normal/universal/background/shoot.png",
+  "authors": [
+   "Johannes Sjölund (wulax)",
+   "Pierre Vigier (pvigier)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "mage/weapon-walk-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/magic/gnarled/universal/background/walk.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "mage/weapon-attack-back.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/magic/gnarled/thrust/background/thrust_oversize.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "archer/weapon-walk-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/ranged/bow/normal/walk/foreground/walk_128.png",
+  "authors": [
+   "Johannes Sjölund (wulax)",
+   "Pierre Vigier (pvigier)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "archer/weapon-attack-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/ranged/bow/normal/universal/foreground/shoot.png, weapon/ranged/bow/arrow/shoot.png",
+  "authors": [
+   "Johannes Sjölund (wulax)",
+   "Pierre Vigier (pvigier)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมคันธนูกับลูกธนู"
+ },
+ {
+  "files": [
+   "mage/weapon-walk-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/magic/gnarled/universal/foreground/walk.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "mage/weapon-attack-front.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: weapon/magic/gnarled/thrust/foreground/thrust_oversize.png",
+  "authors": [
+   "bluecarrot16"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "ไม่ได้ดัดแปลง"
+ },
+ {
+  "files": [
+   "archer/quiver.png"
+  ],
+  "pack": "Universal LPC Spritesheet Character Generator: quiver",
+  "authors": [
+   "Johannes Sjölund (wulax)"
+  ],
+  "url": "https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator",
+  "license": "OGA-BY 3.0",
+  "licenseUrl": "https://static.opengameart.org/OGA-BY-3.0.txt",
+  "changes": "รวมท่าเป็นแผ่นเดียว"
+ },
+ {
+  "files": [
    "merchant/merchant.png"
   ],
   "pack": "Universal LPC Spritesheet Character Generator: cape/solid/bg, body/bodies/male, legs/pants/male, feet/boots/fold/male, torso/clothes/longsleeve/longsleeve2/male, torso/aprons/overalls/male, head/heads/human/male, beards/beard/medium, cape/solid/fg, hat/cloth/hood/adult",
@@ -164,7 +394,17 @@
    "items/legend-armor.png",
    "items/legend-trinket.png",
    "items/potion.png",
-   "items/coins.png"
+   "items/coins.png",
+   "items/shortbow.png",
+   "items/war-bow.png",
+   "items/longbow.png",
+   "items/great-bow.png",
+   "items/legend-bow.png",
+   "items/hook-staff.png",
+   "items/ember-staff.png",
+   "items/bone-staff.png",
+   "items/sun-staff.png",
+   "items/legend-staff.png"
   ],
   "pack": "Dungeon Crawl Stone Soup tiles",
   "authors": [

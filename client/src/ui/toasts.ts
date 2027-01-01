@@ -1,4 +1,4 @@
-import { type LootEvent, itemIcon } from "@mmo/shared";
+import { type Job, type LootEvent, itemIcon } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { iconImage } from "./itemView.ts";
 import { lootText } from "./itemText.ts";
@@ -12,12 +12,15 @@ export class Toasts {
 
   constructor(root: HTMLElement) { root.append(this.node); }
 
-  show(event: LootEvent): void {
-    for (const { text, item, rarity } of lootText(event)) {
-      const toast = el("p", { className: rarity ?? "" }, ...(item ? [iconImage(itemIcon(item))] : []), text);
-      this.node.append(toast);
-      while (this.node.childElementCount > MAX) this.node.firstElementChild!.remove();
-      setTimeout(() => toast.remove(), SHOW_MS);
-    }
+  show(event: LootEvent, job: Job): void {
+    for (const { text, item, rarity } of lootText(event, job)) this.add(el("p", { className: rarity ?? "" }, ...(item ? [iconImage(itemIcon(item, job))] : []), text));
+  }
+
+  say(text: string): void { this.add(el("p", {}, text)); }
+
+  private add(toast: HTMLElement): void {
+    this.node.append(toast);
+    while (this.node.childElementCount > MAX) this.node.firstElementChild!.remove();
+    setTimeout(() => toast.remove(), SHOW_MS);
   }
 }

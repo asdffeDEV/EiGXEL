@@ -19,6 +19,8 @@ export const Player = schema({
   dead: t.boolean(),
   guarding: t.boolean(),
   wounded: t.boolean(),
+  /** ว่าง = ยังไม่เลือกอาชีพ */
+  job: t.string(),
 }, "Player");
 export type Player = SchemaType<typeof Player>;
 
@@ -32,6 +34,8 @@ export const MonsterState = schema({
   maxHp: t.uint16(),
   /** walk | attack | return */
   pose: t.string(),
+  /** โดนวงน้ำแข็งอยู่ */
+  slowed: t.boolean(),
 }, "Monster");
 export type MonsterState = SchemaType<typeof MonsterState>;
 

@@ -1,7 +1,7 @@
 import type { Stats } from "@mmo/shared";
 import type { PlayerView } from "../net/connection.ts";
 import { el } from "./dom.ts";
-import { statRows } from "./statRows.ts";
+import { statRows, statTitle } from "./statRows.ts";
 
 /** หน้าต่างค่าพลัง เปิดค้างไว้แล้วยังเดินและสู้ได้ */
 export class StatsWindow {
@@ -36,7 +36,7 @@ export class StatsWindow {
   private draw(): void {
     if (this.node.hidden || !this.me || !this.stats) return;
     const rows = statRows(this.me, this.stats);
-    const title = `${this.me.name}  นักดาบ  เลเวล ${this.me.level}`;
+    const title = statTitle(this.me);
     const text = title + rows.join();
     if (text === this.shown) return;
     this.shown = text;

@@ -1,22 +1,25 @@
 import { randomUUID } from "node:crypto";
 import {
-  BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, MAX_LEVEL, RESPAWN_MS, REWARD_SHARE, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
+  ATTACK, BASIC_ATTACK, CLEAVE, DASH, type FxEvent, GUARD, type GameMap, ICE, MAX_LEVEL, RAIN, RESPAWN_MS, REWARD_SHARE, SHOTS, type ShotKind, type SkillSlot, type SpawnArea, TILE, type Vec, distance, goldForKill, inArc, isBlocked, rollDrop, rollHit, slide, xpForKill,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { Monster } from "./Monster.ts";
 import type { Ground } from "./pathfinding.ts";
+import { Shots } from "./Shots.ts";
 
 /** การต่อสู้ของพื้นที่หนึ่ง ไม่รู้จักเครือข่าย รับเวลาและตัวสุ่มจากภายนอก */
 export class FieldCombat {
   readonly monsters = new Map<string, Monster>();
   private readonly random: () => number;
   private readonly ground: Ground;
+  private readonly shots: Shots;
   private respawns: { at: number; area: SpawnArea }[] = [];
   private lastId = 0;
   private events: FxEvent[] = [];
 
   constructor(private readonly map: GameMap, { random }: { random: () => number }) {
     this.random = random;
+    this.shots = new Shots(map);
     this.ground = { width: map.width, height: map.height, blocked: (x, y) => isBlocked(map, x, y) || this.isSafe({ x, y }) };
     for (const area of map.spawns) for (let i = 0; i < area.count; i++) this.spawn(area);
   }
@@ -33,6 +36,8 @@ export class FieldCombat {
       this.skills(fighter, now);
       this.swing(fighter, now);
     }
+    const present = new Set(fighters.filter((f) => !f.dead));
+    this.events.push(...this.shots.tick(now, this.monsters.values(), present, (owner, monster, multiplier, area) => this.hit(owner, monster, multiplier, area, now)));
     // สรุปความตายหลังทุกคนฟันแล้ว คนที่ฟันพร้อมกันใน tick เดียวจึงได้ส่วนแบ่งครบ
     for (const monster of this.monsters.values()) if (monster.hp <= 0) this.kill(monster, now, fighters);
     const world = {
@@ -68,14 +73,17 @@ export class FieldCombat {
     const multiplier = fighter.takeSwing(now);
     if (multiplier === undefined) return;
     this.events.push({ t: "swing", id: fighter.id, angle: fighter.angle });
-    this.sweep(fighter, fighter.angle, { ...BASIC_ATTACK, multiplier }, false, now);
+    const { shot } = ATTACK[fighter.job];
+    if (shot) this.fire(fighter, shot, fighter.angle, multiplier);
+    else this.sweep(fighter, fighter.angle, { ...BASIC_ATTACK, multiplier }, false, now);
   }
 
   private skills(fighter: Fighter, now: number): void {
     for (const { slot, angle } of fighter.casts.splice(0)) {
       this.events.push({ t: "swing", id: fighter.id, angle, skill: slot });
-      if (slot === 1) this.sweep(fighter, angle, CLEAVE, true, now);
+      this.cast(fighter, slot, angle, now);
     }
+    if (fighter.job !== "sword") fighter.trail.length = 0;
     for (const at of fighter.trail.splice(0)) {
       for (const monster of this.monsters.values()) {
         if (fighter.dashHit.has(monster.id) || distance(at, monster) > DASH.reach + monster.def.radius) continue;
@@ -85,15 +93,55 @@ export class FieldCombat {
     }
   }
 
+  /** สกิล 2 เป็นการเคลื่อนที่ จัดการใน Fighter.step แล้ว */
+  private cast(fighter: Fighter, slot: SkillSlot, angle: number, now: number): void {
+    if (fighter.job === "sword") {
+      if (slot === 1) this.sweep(fighter, angle, CLEAVE, true, now);
+    } else if (fighter.job === "archer") {
+      if (slot === 1) this.fire(fighter, "pierce", angle, SHOTS.pierce.multiplier);
+      if (slot === 3) this.events.push(this.shots.rain(this.rainSpot(fighter, angle), now, { owner: fighter, multiplier: RAIN.multiplier, harmless: this.isSafe(fighter) }));
+    } else {
+      if (slot === 1) this.fire(fighter, "fireball", angle, SHOTS.fireball.multiplier);
+      if (slot === 3) this.freeze(fighter, now);
+    }
+  }
+
+  private fire(owner: Fighter, kind: ShotKind, angle: number, multiplier: number): void {
+    this.events.push(this.shots.fire(kind, angle, { owner, multiplier, harmless: this.isSafe(owner) }));
+  }
+
+  private rainSpot(fighter: Fighter, angle: number): Vec {
+    let spot = { x: fighter.x + Math.cos(angle) * RAIN.ahead, y: fighter.y + Math.sin(angle) * RAIN.ahead };
+    let nearest = Infinity;
+    for (const monster of this.monsters.values()) {
+      const away = distance(fighter, monster);
+      if (away >= nearest || !monster.hittable || !inArc(fighter, angle, RAIN.arc, RAIN.reach, monster, monster.def.radius)) continue;
+      nearest = away;
+      spot = { x: monster.x, y: monster.y };
+    }
+    return spot;
+  }
+
+  private freeze(fighter: Fighter, now: number): void {
+    const { radius, multiplier, ms } = ICE;
+    this.events.push({ t: "area", kind: "ice", x: fighter.x, y: fighter.y, radius, ms });
+    for (const monster of this.monsters.values()) {
+      if (distance(fighter, monster) <= radius + monster.def.radius && this.hit(fighter, monster, multiplier, true, now)) monster.slow(now + ms);
+    }
+  }
+
   private sweep(fighter: Fighter, angle: number, { arc, range, multiplier }: { arc: number; range: number; multiplier: number }, area: boolean, now: number): void {
     for (const monster of this.monsters.values()) {
       if (inArc(fighter, angle, arc, range, monster, monster.def.radius)) this.hit(fighter, monster, multiplier, area, now);
     }
   }
 
-  private hit(fighter: Fighter, monster: Monster, multiplier: number, area: boolean, now: number): void {
+  /** คืน true เมื่อโดนจริง */
+  private hit(fighter: Fighter, monster: Monster, multiplier: number, area: boolean, now: number): boolean {
+    // ยืนในเขตปลอดภัยมอนสเตอร์ตีไม่ได้ จึงตีมันไม่ได้เหมือนกัน
+    if (this.isSafe(fighter)) return false;
     // hp 0 แต่ยังอยู่ในรายการ = เพิ่งตายใน tick นี้ ยังนับส่วนแบ่งให้
-    if (!monster.hittable && monster.hp > 0) return;
+    if (!monster.hittable && monster.hp > 0) return false;
     const { kind, amount } = rollHit(fighter.stats, monster.stats, { multiplier, random: this.random });
     fighter.lastCombatAt = now;
     const dealt = Math.min(monster.hp, amount);
@@ -103,6 +151,7 @@ export class FieldCombat {
     monster.provoke(fighter);
     this.callHelp(monster, fighter);
     this.events.push({ t: "hit", from: fighter.id, to: monster.id, kind, amount });
+    return kind !== "dodge";
   }
 
   private callHelp(monster: Monster, against: Fighter): void {

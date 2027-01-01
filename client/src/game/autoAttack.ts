@@ -1,4 +1,4 @@
-import { BASIC_ATTACK, MONSTERS, type MonsterKind, type Vec, distance } from "@mmo/shared";
+import { ATTACK, type GameMap, type Job, MONSTERS, type MonsterKind, type Vec, clearShot, distance } from "@mmo/shared";
 
 /** ไม่แตะเมาส์หรือคีย์บอร์ดนานเท่านี้ ออโต้ปิดเอง ไม่ให้เปิดทิ้งไว้เก็บเลเวล */
 export const AUTO_IDLE_MS = 2 * 60_000;
@@ -32,15 +32,19 @@ export class AutoAttack {
 
   toggle(): void { this.set(!this.value); }
 
-  /** มุมไปหามอนสเตอร์ที่ใกล้ที่สุดที่ฟันถึง */
-  target(from: Vec, monsters: Iterable<Vec & { kind: MonsterKind }>): number | undefined {
+  /** มุมไปหามอนสเตอร์ที่ใกล้ที่สุดที่โจมตีถึง */
+  target(from: Vec, monsters: Iterable<Vec & { kind: MonsterKind }>, job: Job = "sword", map?: GameMap): number | undefined {
     if (!this.value || !this.active || this.away) return undefined;
     if (this.now() - this.lastInput >= AUTO_IDLE_MS) return void this.set(false);
+    // โจมตีจากเขตปลอดภัยไม่มีดาเมจ
+    if (map?.safe && distance(from, map.safe) <= map.safe.radius) return undefined;
+    const { range, shot } = ATTACK[job];
     let nearest: Vec | undefined;
     let best = Infinity;
     for (const monster of monsters) {
       const away = distance(from, monster);
-      if (away > BASIC_ATTACK.range + MONSTERS[monster.kind].radius || away >= best) continue;
+      if (away > range + MONSTERS[monster.kind].radius || away >= best) continue;
+      if (shot && map && !clearShot(map, from, monster)) continue;
       [nearest, best] = [monster, away];
     }
     return nearest && Math.atan2(nearest.y - from.y, nearest.x - from.x);

@@ -1,5 +1,5 @@
 import {
-  LEASH, MONSTERS, type MonsterDef, type MonsterKind, type SpawnArea, type Stats, TICK_RATE, TILE, type Vec, distance, facingOf, monsterStats, slide,
+  ICE, LEASH, MONSTERS, type MonsterDef, type MonsterKind, type SpawnArea, type Stats, TICK_RATE, TILE, type Vec, distance, facingOf, monsterStats, slide,
 } from "@mmo/shared";
 import type { Fighter } from "./Fighter.ts";
 import { type Ground, clearLine, findPath } from "./pathfinding.ts";
@@ -39,6 +39,7 @@ export class Monster {
   private wanderTo: Vec | undefined;
   private path: Vec[] = [];
   private repathAt = 0;
+  private slowUntil = 0;
   private stuckSince: number | undefined;
 
   constructor(readonly id: string, readonly area: SpawnArea, readonly level: number, home: Vec) {
@@ -60,6 +61,11 @@ export class Monster {
 
   /** กำลังไล่ใครอยู่ */
   get busy(): boolean { return this.target !== undefined; }
+
+  /** โดนซ้ำเริ่มนับใหม่ ไม่ช้าลงกว่าเดิม */
+  slow(until: number): void { this.slowUntil = Math.max(this.slowUntil, until); }
+
+  slowed(now: number): boolean { return now < this.slowUntil; }
 
   provoke(by: Fighter): void {
     if (this.target) return;
@@ -98,6 +104,7 @@ export class Monster {
     this.target = undefined;
     this.calledHelp = false;
     this.hp = this.stats.hp;
+    this.slowUntil = 0;
     this.damageBy.clear();
     this.setMode("return");
   }
@@ -159,7 +166,7 @@ export class Monster {
       to = this.path[0] ?? goal;
     }
     const away = distance(this, to);
-    const step = Math.min((this.def.speed * pace) / TICK_RATE, away);
+    const step = Math.min((this.def.speed * pace * (this.slowed(now) ? ICE.slow : 1)) / TICK_RATE, away);
     const before = { x: this.x, y: this.y };
     if (step > 0) Object.assign(this, slide(ground.blocked, this, ((to.x - this.x) / away) * step, ((to.y - this.y) / away) * step));
     this.facing = facingOf(to.x - before.x, to.y - before.y);

@@ -1,4 +1,4 @@
-import { BAG_SIZE, type BagEvent, MAX_POTIONS, POTION, type ShopAction, buyPrice, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
+import { BAG_SIZE, type BagEvent, type Job, MAX_POTIONS, POTION, type ShopAction, buyPrice, itemIcon, itemName, sellPrice, shopStock } from "@mmo/shared";
 import { el } from "./dom.ts";
 import { formatNumber } from "./format.ts";
 import { statSummary } from "./itemText.ts";
@@ -10,6 +10,7 @@ export class ShopWindow {
   private readonly node: HTMLElement;
   private bag: BagEvent | undefined;
   private level = 1;
+  private job: Job = "sword";
 
   constructor(root: HTMLElement, private readonly trade: (action: ShopAction) => void, private readonly onClose: () => void) {
     const close = el("button", { type: "button", ariaLabel: "ปิดร้าน" }, "✕");
@@ -29,6 +30,13 @@ export class ShopWindow {
     if (!this.isOpen) return;
     this.node.hidden = true;
     this.onClose();
+  }
+
+  /** ชื่อและภาพอาวุธตามอาชีพ */
+  setJob(job: Job): void {
+    if (job === this.job) return;
+    this.job = job;
+    this.draw();
   }
 
   update(bag: BagEvent): void {
@@ -58,8 +66,8 @@ export class ShopWindow {
       el("article", {}, iconImage("potion"), el("div", {}, el("strong", {}, `ยา ขวดละ ${POTION.price} ทอง`), el("small", {}, `ฟื้น HP ${POTION.heal * 100}%  มี ${bag.potions}/${MAX_POTIONS} ขวด`)), potions(1), potions(5)),
       ...shopStock(this.level).map((stock) => {
         const price = buyPrice(stock.level);
-        const title = `${itemName(stock)} Lv.${stock.level}`;
-        return el("article", {}, iconImage(itemIcon(stock)), el("div", {}, el("strong", {}, title), el("small", {}, statSummary(stock))),
+        const title = `${itemName(stock, this.job)} Lv.${stock.level}`;
+        return el("article", {}, iconImage(itemIcon(stock, this.job)), el("div", {}, el("strong", {}, title), el("small", {}, statSummary(stock))),
           button(`${formatNumber(price)} ทอง`, bag.gold >= price && !full, { do: "buy", slot: stock.slot }, `ซื้อ ${title} ${price} ทอง`));
       }),
       el("p", { className: "hint" }, full ? "กระเป๋าเต็ม ขายของก่อนจึงซื้อเพิ่มได้" : "กดของในกระเป๋าเพื่อขายทีละชิ้น"),

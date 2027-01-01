@@ -1,6 +1,6 @@
 import { inspect } from "node:util";
 import { CloseCode } from "@colyseus/core";
-import { CLOSE, GAME_VERSION, IDLE_MS, TOWN } from "@mmo/shared";
+import { type BagEvent, type ChatEvent, CLOSE, GAME_VERSION, IDLE_MS, type Item, TOWN, playerStats } from "@mmo/shared";
 import { expect, it, vi } from "vitest";
 import { type Joined, useGameServer } from "./gameServer.ts";
 
@@ -200,6 +200,57 @@ it("เมืองเต็มแล้วคนใหม่เข้าไม�
   } finally {
     for (let i = 0; i < 39; i++) seats.delete(`fake${i}`);
   }
+});
+
+const saved = async (accountId: string) =>
+  (await game.t.db.query<Record<string, unknown>>("select job, level, xp, gold, items from characters where account_id = $1", [accountId]))[0]!;
+const armor: Item = { id: "armor", slot: "armor", level: 4, rarity: "good", stats: { def: 9, hp: 30 }, on: true };
+
+it("เลือกอาชีพในเมืองได้ครั้งเดียว ของที่ใส่ยังนับ HP เต็ม และถึงฐานข้อมูลทันที", async () => {
+  const { token, accountId } = await game.signUp("nari");
+  await game.t.db.query("update characters set level = 5, xp = 7, gold = 90, hp = 200, items = $2::text::jsonb where account_id = $1", [accountId, JSON.stringify([armor])]);
+  const room = await game.join(token);
+  const bags: BagEvent[] = [];
+  room.onMessage("bag", (bag: BagEvent) => bags.push(bag));
+  room.send("sync");
+  expect(me(room)).toMatchObject({ job: "", maxHp: playerStats(5).hp + 30 });
+  for (const bad of [null, {}, "mage", { job: "admin" }, { job: "toString" }, { job: null }]) room.send("job", bad);
+  room.send("job", { job: "mage" });
+  room.send("job", { job: "archer" });
+  const hp = playerStats(5, "mage").hp + 30;
+  await vi.waitFor(() => expect(me(room)).toMatchObject({ job: "mage", hp, maxHp: hp, maxMana: playerStats(5, "mage").mana, level: 5 }));
+  await vi.waitFor(async () => expect(await saved(accountId)).toEqual({ job: "mage", level: 5, xp: 7, gold: 90, items: [armor] }), { timeout: 1500 });
+  await vi.waitFor(() => expect(bags.at(-1)!.stats).toMatchObject({ hp, penetration: 0.1, def: playerStats(5, "mage").def + 9 }));
+  await room.leave();
+  const again = await game.join(token);
+  expect(me(again).job).toBe("mage");
+  again.send("job", { job: "archer" });
+  walk(again, 1);
+  await vi.waitFor(() => expect(me(again).lastSeq).toBe(1));
+  expect(me(again).job).toBe("mage");
+});
+
+it("/giveexp ให้เลเวลขึ้นหลายขั้นและเซฟทันที /reclass ให้เลือกใหม่ได้ คนธรรมดาใช้ไม่ได้", async () => {
+  const [boss, nari] = [await game.signUp("boss"), await game.signUp("nari")];
+  const [admin, room] = [await game.join(boss.token), await game.join(nari.token)];
+  const heard: Record<"admin" | "nari", string[]> = { admin: [], nari: [] };
+  admin.onMessage("chat", ({ text }: ChatEvent) => heard.admin.push(text));
+  room.onMessage("chat", ({ text }: ChatEvent) => heard.nari.push(text));
+  room.send("chat", { text: "/giveexp nari 410" });
+  await vi.waitFor(() => expect(heard.nari).toEqual(["ไม่มีสิทธิ์ใช้คำสั่งนี้"]));
+  admin.send("chat", { text: "/giveexp NARI 410" });
+  await vi.waitFor(() => expect(heard.admin).toEqual(["ให้ EXP 410 กับ NARI แล้ว ตอนนี้เลเวล 3"]));
+  await vi.waitFor(() => expect(heard.nari).toContain("ผู้ดูแลให้ EXP 410"));
+  await vi.waitFor(() => expect(me(room)).toMatchObject({ level: 3, xp: 0, hp: playerStats(3).hp }));
+  await vi.waitFor(async () => expect(await saved(nari.accountId)).toMatchObject({ level: 3, xp: 0 }), { timeout: 1500 });
+  room.send("job", { job: "archer" });
+  await vi.waitFor(() => expect(me(room).job).toBe("archer"));
+  await new Promise((r) => setTimeout(r, 1000)); // แชตได้วินาทีละครั้ง
+  admin.send("chat", { text: "/reclass nari" });
+  await vi.waitFor(() => expect(me(room).job).toBe(""));
+  await vi.waitFor(async () => expect((await saved(nari.accountId)).job).toBeNull(), { timeout: 1500 });
+  room.send("job", { job: "mage" });
+  await vi.waitFor(() => expect(me(room)).toMatchObject({ job: "mage", level: 3 }));
 });
 
 // ต้องเป็นเทสต์สุดท้าย เพราะปิดเซิร์ฟเวอร์

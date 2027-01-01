@@ -1,5 +1,5 @@
 import {
-  BASIC_ATTACK, DASH, GUARD, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, type SkillInput, type SkillSlot,
+  ATTACK, GUARD, type Job, LEAP, jobOf, type Grid, MANA_REGEN_PER_SECOND, type MoveInput, REST, SKILLS, SKILL_BUFFER_MS, STILL_MS, type SkillInput, type SkillSlot,
   type LootEvent, type Stats, TICK_RATE, type Vec, addXp, attackIntervalMs, cooldownMs, facingOf, lifestealHeal,
   playerStats, POTION, stepInput, withItems, WOUND,
 } from "@mmo/shared";
@@ -7,6 +7,8 @@ import { Bag } from "../characters/Bag.ts";
 
 export interface FighterInit {
   id: string; accountId: string; x: number; y: number; level: number; xp: number; hp: number | null; mana: number | null;
+  /** null = ยังไม่เลือก เล่นเป็นนักดาบไปก่อน */
+  job?: string | null;
 }
 
 /** ผู้เล่นหนึ่งคนในมุมมองของระบบต่อสู้ */
@@ -20,6 +22,9 @@ export class Fighter {
   hp: number;
   mana: number;
   stats: Stats;
+  /** ค่าที่เซฟ เก็บค่าที่รุ่นนี้ไม่รู้จักไว้ด้วย */
+  savedJob: string | null;
+  job: Job;
   angle = Math.PI / 2;
   attacking = false;
   online = true;
@@ -50,10 +55,14 @@ export class Fighter {
   /** ยอดฟื้นจากดูดเลือดและยาที่ยังไม่ได้บอกเจ้าของ */
   private healed = 0;
   private dash = { left: 0, angle: 0 };
+  /** อาชีพยิงไกลต้องหยุดเดินก่อนจึงยิงธรรมดาได้ */
+  private movedAt = -Infinity;
 
-  constructor({ id, accountId, x, y, level, xp, hp, mana }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
+  constructor({ id, accountId, x, y, level, xp, hp, mana, job = null }: FighterInit, readonly bag: Bag = new Bag({ gold: 0, potions: 0, items: [] }, () => "")) {
     [this.id, this.accountId, this.x, this.y, this.level, this.xp] = [id, accountId, x, y, level, xp];
-    this.stats = withItems(playerStats(level), bag.items);
+    this.savedJob = job;
+    this.job = jobOf(job);
+    this.stats = withItems(playerStats(level, this.job), bag.items);
     this.hp = hp !== null && hp > 0 ? Math.min(hp, this.stats.hp) : this.stats.hp;
     this.mana = mana !== null ? Math.min(Math.max(mana, 0), this.stats.mana) : this.stats.mana;
   }
@@ -63,16 +72,18 @@ export class Fighter {
     if (this.dead) return;
     if (dash === undefined) this.dash.left = 0;
     else if (this.dash.left === 0 && this.pay(2, now)) {
-      this.dash = { left: DASH.ticks, angle: dash };
+      this.dash = { left: LEAP[this.job].ticks, angle: dash };
       this.dashHit.clear();
       this.casts.push({ slot: 2, angle: dash });
     }
     const dashing = this.dash.left > 0;
-    Object.assign(this, stepInput(map, this, dashing ? { dx, dy, dash: this.dash.angle } : { dx, dy }));
+    if (dashing || dx !== 0 || dy !== 0) this.movedAt = now;
+    Object.assign(this, stepInput(map, this, dashing ? { dx, dy, dash: this.dash.angle } : { dx, dy }, this.job));
     if (dashing) {
       this.dash.left--;
       this.trail.push({ x: this.x, y: this.y });
-      this.facing = facingOf(Math.cos(this.dash.angle), Math.sin(this.dash.angle));
+      // กระโดดถอยยังหันหน้าหาศัตรู
+      if (this.job !== "archer") this.facing = facingOf(Math.cos(this.dash.angle), Math.sin(this.dash.angle));
     } else if (dx !== 0) this.facing = dx > 0 ? "right" : "left";
     else if (dy !== 0) this.facing = dy > 0 ? "down" : "up";
   }
@@ -90,7 +101,7 @@ export class Fighter {
       const { slot, angle } = this.wanted;
       this.wanted = undefined;
       this.casts.push({ slot, angle });
-      if (slot === 3) this.guardUntil = now + GUARD.ms;
+      if (slot === 3 && this.job === "sword") this.guardUntil = now + GUARD.ms;
     }
     this.guarding = now < this.guardUntil;
     this.wounded = now < this.woundedUntil;
@@ -100,21 +111,22 @@ export class Fighter {
 
   /** ตรวจเลเวล คูลดาวน์ และมานา ผ่านแล้วจึงหักทั้งหมดพร้อมกัน */
   private pay(slot: SkillSlot, now: number): boolean {
-    const skill = SKILLS[slot - 1]!;
+    const skill = SKILLS[this.job][slot - 1]!;
     if (!this.online || this.level < skill.level || this.mana < skill.mana || now < this.readyAt[slot - 1]!) return false;
     this.mana -= skill.mana;
     this.readyAt[slot - 1] = now + cooldownMs(skill.cooldownMs, this.stats.haste);
     return true;
   }
 
-  /** ฟันได้ใน tick นี้หรือไม่ ถ้าได้จะเริ่มนับรอบถัดไป คืนตัวคูณดาเมจ */
+  /** ฟันหรือยิงได้ใน tick นี้หรือไม่ ถ้าได้จะเริ่มนับรอบถัดไป คืนตัวคูณดาเมจ */
   takeSwing(now: number): number | undefined {
     if (!this.attacking || this.dead || !this.online || now < this.nextAttackAt) return undefined;
-    const { ms, bonus } = attackIntervalMs(BASIC_ATTACK.intervalMs, this.stats.attackSpeed);
+    if (ATTACK[this.job].shot && now - this.movedAt < STILL_MS) return undefined;
+    const { ms, bonus } = attackIntervalMs(ATTACK[this.job].intervalMs, this.stats.attackSpeed);
     // รอบฟันไม่ลงตัวกับ tick จึงทดเศษไปรอบถัดไป ไม่งั้นความเร็วโจมตีที่เพิ่มทีละน้อยไม่มีผล
     const late = now - this.nextAttackAt;
     this.nextAttackAt = (late <= 2000 / TICK_RATE ? this.nextAttackAt : now) + ms;
-    return BASIC_ATTACK.multiplier * (1 + bonus);
+    return ATTACK[this.job].multiplier * (1 + bonus);
   }
 
   /** คืน true เมื่อตายจากครั้งนี้ */
@@ -140,9 +152,21 @@ export class Fighter {
     return true;
   }
 
+  /** null = กลับไปเลือกใหม่ เลือกแล้ว HP และมานาเต็ม */
+  setJob(job: Job | null): void {
+    this.savedJob = job;
+    this.job = jobOf(job);
+    this.dash.left = 0;
+    this.guardUntil = 0;
+    this.wanted = undefined;
+    this.readyAt.fill(0);
+    this.refreshStats();
+    if (job && !this.dead) [this.hp, this.mana] = [this.stats.hp, this.stats.mana];
+  }
+
   /** เรียกหลังเปลี่ยนเลเวลหรือของที่ใส่ ไม่ฟื้นอะไรให้ */
   refreshStats(): void {
-    this.stats = withItems(playerStats(this.level), this.bag.items);
+    this.stats = withItems(playerStats(this.level, this.job), this.bag.items);
     this.hp = Math.min(this.hp, this.stats.hp);
     this.mana = Math.min(this.mana, this.stats.mana);
   }

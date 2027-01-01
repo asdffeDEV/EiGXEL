@@ -1,5 +1,5 @@
 import { ColyseusSDK } from "@colyseus/sdk";
-import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type HealEvent, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId } from "@mmo/shared";
+import { type BagAction, type BagEvent, type ChatEvent, GAME_VERSION, type HealEvent, type LootEvent, POTION, type ShopAction, type SkillSlot, ZONES, type ZoneId, jobOf } from "@mmo/shared";
 import { Aim } from "./game/aim.ts";
 import { AutoAttack } from "./game/autoAttack.ts";
 import { Keyboard } from "./game/keyboard.ts";
@@ -14,6 +14,7 @@ import { ChatBox } from "./ui/chatBox.ts";
 import { loadFlag, saveFlag } from "./ui/flags.ts";
 import { GAME_NAME } from "./ui/gameName.ts";
 import { Hud } from "./ui/hud.ts";
+import { JobWindow } from "./ui/jobWindow.ts";
 import { Minimap } from "./ui/minimap.ts";
 import { Overlay, WAKING } from "./ui/overlay.ts";
 import { openSettings } from "./ui/settings.ts";
@@ -72,7 +73,11 @@ async function main() {
     });
     chat.available = scene.online;
     control(true);
-  }, () => toggleStats(), () => toggleBag());
+  }, () => toggleStats(), () => toggleBag(), () => {
+    if (currentRoom?.name === "town") jobs.open();
+    else toasts.say("กลับเมืองเพื่อเลือกอาชีพ");
+  });
+  const jobs = new JobWindow(ui, username, (job) => currentRoom?.send("job", { job }));
   const minimap = new Minimap(ui);
   const stats = new StatsWindow(ui);
   const act = (action: BagAction) => currentRoom?.send("item", action);
@@ -114,7 +119,7 @@ async function main() {
     else if (key === "KeyI") toggleBag();
     else if (key === "KeyQ") act({ do: "drink" });
     else if (key === "KeyM") minimap.toggle();
-    else if (key === "Escape") (shop.isOpen ? shop : bag.isOpen ? bag : stats).close();
+    else if (key === "Escape") (jobs.isOpen ? jobs : shop.isOpen ? shop : bag.isOpen ? bag : stats).close();
     else scene.useSkill(Number(key.slice(-1)) as SkillSlot);
   });
   connection.onRoom((room) => {
@@ -132,7 +137,7 @@ async function main() {
       shop.update(next);
       if (me) stats.update(me, next.stats);
     });
-    room.onMessage("loot", (event: LootEvent) => { toasts.show(event); scene.showGain(event); });
+    room.onMessage("loot", (event: LootEvent) => { toasts.show(event, jobOf(me?.job ?? null)); scene.showGain(event); });
     room.onMessage("heal", (event: HealEvent) => scene.showHeal(event));
     room.onMessage("chat", (event: ChatEvent) => chat.add(event));
     room.onStateChange((state) => {
@@ -142,6 +147,10 @@ async function main() {
       status.update(me);
       stats.update(me, owned?.stats);
       shop.setLevel(me.level);
+      bag.setJob(jobOf(me.job));
+      shop.setJob(jobOf(me.job));
+      hud.setUnchosen(me.job === "");
+      jobs.update(me.job === "", room.name === "town");
     });
   });
   connection.onStatus((status) => {

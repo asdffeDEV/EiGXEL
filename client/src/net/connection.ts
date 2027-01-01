@@ -4,9 +4,11 @@ import { CLOSE, type ClosingEvent, type MonsterKind } from "@mmo/shared";
 export interface PlayerView {
   name: string; x: number; y: number; facing: string; lastSeq: number; online: boolean;
   level: number; xp: number; hp: number; maxHp: number; mana: number; maxMana: number; dead: boolean; guarding: boolean; wounded: boolean;
+  /** ว่าง = ยังไม่เลือกอาชีพ */
+  job: string;
 }
 export interface MonsterView {
-  kind: MonsterKind; level: number; x: number; y: number; facing: string; hp: number; maxHp: number; pose: string;
+  kind: MonsterKind; level: number; x: number; y: number; facing: string; hp: number; maxHp: number; pose: string; slowed: boolean;
 }
 export type ZoneView = { players: Map<string, PlayerView>; monsters: Map<string, MonsterView>; online: number };
 export type GameRoom = Room<any, ZoneView>;

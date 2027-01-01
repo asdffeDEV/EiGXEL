@@ -1,6 +1,7 @@
 import { matchMaker } from "@colyseus/core";
 import { type ChatEvent, type ZoneId, isZoneId } from "@mmo/shared";
 import type { Services } from "../app.ts";
+import { usernameKey } from "../auth/accounts.ts";
 import type { Seat, ZoneRoom } from "../rooms/ZoneRoom.ts";
 
 /** ทุกพื้นที่ที่เปิดอยู่ และผู้เล่นทั้งหมดในนั้น */
@@ -21,6 +22,16 @@ export class World {
   /** เอาบัญชีออกจากทุกพื้นที่ทันที รวมถึงตัวที่กำลังรอต่อเน็ตกลับ */
   kickAccount(accountId: string, closeCode: number): void {
     for (const room of this.rooms.values()) room.kickAccount(accountId, closeCode);
+  }
+
+  /** ผู้เล่นที่ออนไลน์และไม่ได้กำลังย้ายพื้นที่ คนที่กำลังย้ายเซฟไปแล้ว แก้อะไรตอนนั้นจะหาย */
+  find(name: string): { room: ZoneRoom; seat: Seat } | undefined {
+    for (const room of this.rooms.values()) {
+      for (const seat of room.seats.values()) {
+        if (usernameKey(seat.user.username) === usernameKey(name) && seat.player.online && !seat.leaving) return { room, seat };
+      }
+    }
+    return undefined;
   }
 
   broadcastChat(event: ChatEvent): void {

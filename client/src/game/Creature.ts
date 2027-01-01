@@ -76,6 +76,7 @@ export class Creature {
     this.sprite.setPosition(x, y + 4).setDepth(y).setAlpha(alpha);
     this.shadow.setPosition(x, y + 3).setDepth(y - 1).setAlpha(alpha * 0.35);
     if (now < this.flashUntil) this.sprite.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);
+    else if (view.slowed) this.sprite.setTint(0x8fc4ff).setTintMode(Phaser.TintModes.MULTIPLY);
     else this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
     const hurt = this.bar.place(x, y - HEAD[this.kind], view.hp, view.maxHp);
     this.label.setVisible(hurt).setPosition(x, y + 14);

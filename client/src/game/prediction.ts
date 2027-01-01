@@ -1,10 +1,11 @@
-import { type Axis, type Grid, type MoveInput, type Vec, TICK_RATE, stepInput } from "@mmo/shared";
+import { type Axis, type Grid, type Job, type MoveInput, type Vec, TICK_RATE, stepInput } from "@mmo/shared";
 
 /** ยืนนิ่งครบ 1 วินาทีแล้วยังไม่ถูกยืนยัน แปลว่าคำสั่งหายระหว่างทาง */
 const LOST_AFTER_TICKS = TICK_RATE;
 
 /** เดินทันทีที่กด แล้วปรับตามเซิร์ฟเวอร์โดยเล่นซ้ำเฉพาะก้าวที่ยังไม่ยืนยัน */
 export class Predictor {
+  job: Job = "sword";
   private previous: Vec;
   private current: Vec;
   private confirmed: Vec;
@@ -28,7 +29,7 @@ export class Predictor {
     this.idleTicks = 0;
     const input: MoveInput = { seq: ++this.seq, dx, dy, ...(dash !== undefined && { dash }) };
     this.pending.push(input);
-    this.current = stepInput(this.map, this.current, input);
+    this.current = stepInput(this.map, this.current, input, this.job);
     return input;
   }
 
@@ -36,7 +37,7 @@ export class Predictor {
     this.confirmed = { x: server.x, y: server.y };
     this.pending = this.pending.filter((input) => input.seq > lastSeq);
     let next = this.confirmed;
-    for (const input of this.pending) next = stepInput(this.map, next, input);
+    for (const input of this.pending) next = stepInput(this.map, next, input, this.job);
     this.previous = {
       x: this.previous.x + next.x - this.current.x,
       y: this.previous.y + next.y - this.current.y,

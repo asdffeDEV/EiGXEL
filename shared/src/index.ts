@@ -7,6 +7,7 @@ export * from "./maps/zones.ts";
 export * from "./combat/stats.ts";
 export * from "./combat/damage.ts";
 export * from "./combat/skills.ts";
+export * from "./combat/jobs.ts";
 export * from "./combat/monsters.ts";
 export * from "./combat/leveling.ts";
 export * from "./combat/geometry.ts";
