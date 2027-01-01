@@ -120,7 +120,7 @@ kbd { font: inherit; color: var(--ink); }
 .cell[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 0; }
 .cell.unfit img { opacity: 0.4; }
 .cell { position: relative; }
-.cell small { position: absolute; right: 1px; bottom: 0; font-size: 11px; line-height: 1; color: var(--gold); text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 2px #000; }
+.cell small { position: absolute; right: 1px; bottom: 0; padding: 1px; font-size: 11px; line-height: 1; color: var(--gold); background: #0b0a0ed9; }
 .item-detail .owner { margin: 0 0 6px; font-size: 13px; color: var(--dim); }
 .item-detail .owner.unfit { color: var(--bad); }
 .item-detail h3 { margin: 10px 0 6px; font-size: 15px; color: var(--tier); }

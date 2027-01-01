@@ -86,7 +86,7 @@ export class UpgradeWindow {
     const { to, chance, price, rows, materials, material, blocked } = upgradeView(bag, item.id, this.material)!;
     const precious = material !== undefined && isPrecious(material);
     const go = el("button", { type: "button", className: "primary go", disabled: blocked !== undefined },
-      blocked ?? (this.confirming ? `กดอีกครั้งเพื่อใช้ ${itemTitle(material!, this.job)}` : `ตีเป็น +${to}  ${formatNumber(price)} ทอง`));
+      blocked ?? (this.confirming ? `กดอีกครั้งเพื่อใช้ ${itemTitle(material!, this.job)}` : `ตีเป็น +${to}  ${price.toLocaleString("en")} ทอง`));
     go.onclick = () => {
       // ปล่อยโฟกัส ไม่งั้น Enter ที่ใช้เปิดแชตจะกลายเป็นกดตี
       go.blur();
@@ -107,7 +107,7 @@ export class UpgradeWindow {
       : el("p", { className: "result down" }, `พลาด ครั้งหน้าโอกาส ${chanceText(upgradeChance(to, item.fails ?? 0))}`);
     return [
       el("div", { className: "item-detail" }, el("h3", { className: item.rarity }, itemTitle(item, this.job)),
-        el("dl", {}, ...rows.flatMap(({ name, value, change }) => [el("dt", {}, name), el("dd", {}, value), el("dd", { className: "up" }, `▲ ${change}`)]),
+        el("dl", {}, ...rows.flatMap(({ name, before, after }) => [el("dt", {}, name), el("dd", {}, `${before} →`), el("dd", { className: "up" }, after)]),
           el("dt", {}, "โอกาสติด"), el("dd", { className: "chance" }, chance), el("dd"))),
       ...(materials.length > 0 ? [el("p", { className: "count" }, "ใช้ของช่องเดียวกัน 1 ชิ้น หายทั้งติดและพลาด"), cells(materials, material?.id, (id) => { this.material = id; this.confirming = false; this.draw(); })] : []),
       ...(blocked === "ไม่มีของที่ใช้ตีได้" ? [el("p", { className: "count" }, `ต้องมีของช่องเดียวกันในกระเป๋า เลเวล ${Math.max(1, item.level - 2)} ขึ้นไป อาชีพไหนก็ได้`)] : []),

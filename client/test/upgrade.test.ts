@@ -13,7 +13,7 @@ it("ชื่อมีขั้นบวก และค่าที่แสด
 });
 
 it("ขั้นแรกใช้แค่ทอง แสดงเฉพาะค่าที่เปลี่ยน", () => {
-  expect(upgradeView(bag([item("a")]), "a")).toEqual({ to: 1, chance: "100%", price: 100, rows: [{ name: "พลังโจมตี", value: "12.1", diff: 1.1, change: "+1.1" }], materials: [], material: undefined, blocked: undefined });
+  expect(upgradeView(bag([item("a")]), "a")).toEqual({ to: 1, chance: "100%", price: 100, rows: [{ name: "พลังโจมตี", before: "11", after: "12.1" }], materials: [], material: undefined, blocked: undefined });
   expect(upgradeView(bag([item("a")], 99), "a")!.blocked).toBe("ทองไม่พอ");
   expect(upgradeView(bag([]), "a")).toBeUndefined();
 });
