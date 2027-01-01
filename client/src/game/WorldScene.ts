@@ -1,4 +1,5 @@
 import {
+  type Points,
   ATTACK, type FxEvent, GATE_RANGE, type GameMap, type HealEvent, type LootEvent, type Job, type SkillSlot, type Stats, attackIntervalMs, distance, TICK_RATE, TILE, ZONES, type MoveInput, type Vec, type ZoneId, facingOf, jobOf,
 } from "@mmo/shared";
 import * as Phaser from "phaser";
@@ -8,6 +9,7 @@ import { gainText } from "../ui/itemText.ts";
 import type { Aim } from "./aim.ts";
 import type { AutoAttack } from "./autoAttack.ts";
 import { Atmosphere } from "./Atmosphere.ts";
+import { auraOf } from "./aura.ts";
 import { Avatar, loadHeroes } from "./Avatar.ts";
 import { cameraZoom } from "./camera.ts";
 import { Creature, loadCreatures } from "./Creature.ts";
@@ -51,6 +53,7 @@ export class WorldScene extends Phaser.Scene {
   private nextSwing = 0;
   private facing = "down";
   private stats: Stats | undefined;
+  private points: Points = {};
 
   constructor(private readonly keyboard: Keyboard, private readonly aim: Aim, private readonly auto: AutoAttack) {
     super("world");
@@ -116,7 +119,7 @@ export class WorldScene extends Phaser.Scene {
     this.dead.clear();
     this.shots.clear();
     this.skills = new Skills();
-    this.skills.haste = this.stats?.haste ?? 0;
+    this.setStats(this.stats, this.points);
     this.facing = "down";
     this.room = room;
     this.predictor = undefined;
@@ -128,7 +131,8 @@ export class WorldScene extends Phaser.Scene {
       state.players.forEach((player, id) => {
         if (id === room.sessionId) {
           this.predictor ??= new Predictor(this.map, player, player.lastSeq);
-          this.predictor.job = this.skills.job = jobOf(player.job);
+          this.predictor.job = jobOf(player.job);
+          this.skills.setJob(this.predictor.job);
           this.predictor.reconcile(player, player.lastSeq);
         } else {
           this.avatars.get(id)?.track.push(player, now);
@@ -144,15 +148,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** ค่าพลังรวมของที่ใส่ ใช้กับจังหวะฟันและคูลดาวน์ที่เห็น */
-  setStats(stats: Stats): void {
+  setStats(stats: Stats | undefined, points: Points): void {
     this.stats = stats;
-    this.skills.haste = stats.haste;
+    this.points = points;
+    this.skills.haste = stats?.haste ?? 0;
+    this.skills.points = points;
   }
 
   /** ยืนใกล้พ่อค้าพอที่จะซื้อขายได้ */
-  get nearShop(): boolean {
-    const { me, map: { shop } } = this;
-    return !!me && !!shop && !me.dead && distance(shop, me) <= GATE_RANGE;
+  get nearShop(): boolean { return this.near(this.map.shop); }
+  get nearAltar(): boolean { return this.near(this.map.altar); }
+
+  private near(spot: Vec | undefined): boolean {
+    const { me } = this;
+    return !!me && !!spot && !me.dead && distance(spot, me) <= GATE_RANGE;
   }
 
   /** กดปุ่มสกิล */
@@ -334,6 +343,12 @@ export class WorldScene extends Phaser.Scene {
         const avatar = this.avatars.get(event.id);
         if (avatar) say(`เลเวล ${event.level}!`, "level", { x: avatar.x, y: avatar.y - 32 });
         return;
+      }
+      case "awaken": {
+        const avatar = this.avatars.get(event.id);
+        if (!avatar) return;
+        this.effects.awaken(avatar, auraOf(event.awakens) ?? 0xffffff);
+        return say(`ตื่นพลัง ★${event.awakens}!`, "level", { x: avatar.x, y: avatar.y - 32 });
       }
       case "die": {
         const creature = this.creatures.get(event.id);

@@ -46,6 +46,8 @@ export function awakenedStats(level: number, job: Job, { awakens, points }: Awak
     if (key === "atk" || key === "hp") stats[key] *= 1 + awakens * AWAKEN_BONUS + extra;
     else stats[key] += extra;
   }
+  // ส่งผ่านเครือข่ายเป็นจำนวนเต็ม
+  stats.hp = Math.round(stats.hp);
   return stats;
 }
 

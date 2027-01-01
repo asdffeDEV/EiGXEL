@@ -74,3 +74,7 @@ describe("แต้ม", () => {
     expect(Object.keys(POINTS)).toHaveLength(13);
   });
 });
+
+it("HP เป็นจำนวนเต็มเสมอ เพราะส่งผ่านเครือข่ายเป็นจำนวนเต็ม", () => {
+  for (const job of JOBS) for (let n = 0; n < 30; n++) expect(Number.isInteger(awakenedStats(1 + (n % 10), job, at(n, { hp: n })).hp)).toBe(true);
+});

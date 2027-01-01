@@ -55,4 +55,9 @@ export const MIGRATIONS: { id: number; sql: string[] }[] = [
     // null = ยังไม่เลือกอาชีพ โค้ดรุ่นก่อนไม่แตะคอลัมน์นี้
     sql: [`alter table characters add column job text`],
   },
+  {
+    id: 5,
+    // อยู่แถวเดียวกับเลเวล การรีเซ็ตเลเวลกับการได้โบนัสจึงเซฟพร้อมกันเสมอ
+    sql: [`alter table characters add column awakens integer not null default 0, add column points jsonb not null default '{}'`],
+  },
 ];

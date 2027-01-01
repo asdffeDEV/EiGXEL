@@ -14,6 +14,7 @@ export const MISTKEEP: Theme = {
     house: { url: "/art/mistkeep-sa/house.png", width: 160, height: 160, frames: 1, foot: 0 },
     gate: { url: "/art/mistkeep-sa/gate.png", width: 192, height: 112, frames: 1, foot: 0 },
     fountain: { url: "/art/mistkeep-sa/fountain.png", width: 64, height: 64, frames: 3, fps: 6, foot: 0 },
+    altar: { url: "/art/mistkeep-sa/altar.png", width: 32, height: 64, frames: 1, foot: 0 },
     pine: { url: "/art/mistkeep/pine.png", width: 96, height: 144, frames: 2, foot: 28 },
     barrel: { url: "/art/mistkeep/barrel.png", width: 32, height: 64, frames: 1, foot: 4 },
     grave: { url: "/art/mistkeep-sa/graves.png", width: 32, height: 64, frames: 6, foot: 0 },

@@ -8,7 +8,7 @@ export const MARKERS: Record<MonsterKind, { shape: "circle" | "diamond" | "trian
 };
 const GROUND: Record<string, string> = { ".": "#2c3b2e", ",": "#5d4c37", s: "#55555f", "~": "#234a70", F: "#141d18" };
 const BUILDING = "#8d816f";
-const OBJECTS: Partial<Record<ObjectType, string>> = { castle: BUILDING, tower: BUILDING, house: BUILDING, gate: BUILDING, fountain: "#4f86b5", pine: "#1b2a20" };
+const OBJECTS: Partial<Record<ObjectType, string>> = { castle: BUILDING, tower: BUILDING, house: BUILDING, gate: BUILDING, fountain: "#4f86b5", altar: "#b88cff", pine: "#1b2a20" };
 
 /** สีของทุกช่อง เรียงซ้ายไปขวา บนลงล่าง */
 export function terrain({ width, tiles, objects }: GameMap): string[] {

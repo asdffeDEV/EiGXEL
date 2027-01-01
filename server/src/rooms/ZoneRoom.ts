@@ -1,7 +1,7 @@
 import { type AuthContext, type Client, CloseCode, type Deferred, Room, ServerError } from "@colyseus/core";
 import { randomUUID } from "node:crypto";
 import {
-  type BagEvent, type HealEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, type FxEvent, GAME_VERSION, GATE_RANGE, type GameMap, IDLE_MS, JOBS, MAX_LEVEL, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
+  type BagEvent, type HealEvent, CHAT_INTERVAL_MS, type ChatEvent, CLOSE, type ClosingEvent, type FxEvent, GAME_VERSION, GATE_RANGE, type GameMap, isPointKey, IDLE_MS, JOBS, MAX_LEVEL, MAX_PLAYERS, type MoveInput, RECONNECT_SECONDS, TICK_RATE, ITEM_SLOTS,
   TOWN, ZONES, type ZoneId, distance, isBlocked,
 } from "@mmo/shared";
 import { z } from "zod";
@@ -25,6 +25,7 @@ const Move = z.object({ seq: z.int().positive().max(0xffffffff), dx: Axis, dy: A
 const Aim = z.object({ angle: z.number(), attacking: z.boolean() });
 const Skill = z.object({ slot: z.union([z.literal(1), z.literal(3)]), angle: z.number() });
 const JobMessage = z.object({ job: z.enum(JOBS) });
+const PointsMessage = z.union([z.object({ do: z.literal("spend"), key: z.string().refine(isPointKey) }), z.object({ do: z.literal("reset") })]);
 const ItemMessage = z.union([z.object({ do: z.enum(["equip", "unequip"]), id: z.string() }), z.object({ do: z.literal("drink") })]);
 const ShopMessage = z.union([
   z.object({ do: z.literal("sell"), id: z.string() }), z.object({ do: z.literal("sellCommon") }),
@@ -123,6 +124,22 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       // ต้องดูค่าใน fighter ซึ่งเปลี่ยนทันที ข้อความซ้ำใน tick เดียวกันจึงไม่ผ่าน
       const { fighter } = seat;
       if (this.map.id === TOWN.id && fighter.savedJob === null && !fighter.dead) fighter.setJob(choice.data.job);
+    });
+    this.onMessage("awaken", (client, message: unknown) => {
+      const seat = this.atAltar(client);
+      const choice = JobMessage.safeParse(message);
+      // เลเวลเปลี่ยนทันทีใน fighter ข้อความซ้ำใน tick เดียวกันจึงไม่ผ่าน
+      if (!seat || !choice.success || !seat.fighter.awaken(choice.data.job)) return;
+      const { id, awakens } = seat.fighter;
+      this.broadcast("fx", [{ t: "awaken", id, awakens }] satisfies FxEvent[]);
+      ZoneRoom.world.broadcastChat({ kind: "system", text: `${seat.user.username} ตื่นพลังครั้งที่ ${awakens}` });
+    });
+    this.onMessage("points", (client, message: unknown) => {
+      const seat = this.atAltar(client);
+      const action = PointsMessage.safeParse(message);
+      if (!seat || !action.success || !this.mayUseBag(seat)) return;
+      if (action.data.do === "spend") seat.fighter.spend(action.data.key);
+      else seat.fighter.resetPoints();
     });
     this.onMessage("sync", (client) => {
       const seat = this.seats.get(client.sessionId);
@@ -276,6 +293,12 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
     return fighter.level;
   }
 
+  private atAltar(client: Client): Seat | undefined {
+    const seat = this.seats.get(client.sessionId);
+    const { altar } = this.map;
+    return seat && altar && !seat.leaving && distance(altar, seat.fighter) <= GATE_RANGE ? seat : undefined;
+  }
+
   private mayUseBag(seat: Seat): boolean {
     const now = Date.now();
     seat.lastActive = now;
@@ -308,8 +331,8 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
   /** ค่าที่ควรเซฟตอนนี้ คนตายเซฟเป็นฟื้นในเมืองแล้วเสมอ */
   private snapshot({ fighter, character: { unknownItems } }: Seat): CharacterData {
-    const { accountId, x, y, level, xp, hp, mana, savedJob: job, bag: { gold, potions, items } } = fighter;
-    const kept = { accountId, level, xp, gold, potions, items, unknownItems, job };
+    const { accountId, x, y, level, xp, hp, mana, savedJob: job, awakens, points, bag: { gold, potions, items } } = fighter;
+    const kept = { accountId, level, xp, gold, potions, items, unknownItems, job, awakens, points };
     return fighter.dead
       ? { ...kept, zone: TOWN.id, ...TOWN.spawn, hp: null, mana: null }
       : { ...kept, zone: this.map.id, x, y, hp, mana };
@@ -363,20 +386,20 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       seat.character = next;
       saver.update(next);
       // เลเวล ของ และความตายต้องไม่หายแม้เซิร์ฟเวอร์ล่มก่อนรอบเซฟถัดไป
-      if ((["level", "zone", "items", "potions", "job"] as const).some((key) => next[key] !== character[key])) void saver.flush(next.accountId);
+      if ((["level", "zone", "items", "potions", "job", "awakens", "points"] as const).some((key) => next[key] !== character[key])) void saver.flush(next.accountId);
     }
     if (seat.leaveAt !== undefined && now >= seat.leaveAt) this.kickAccount(seat.user.accountId, CLOSE.TRAVEL);
   }
 
   /** ส่งให้เจ้าของคนเดียว ไม่อยู่ใน state ที่ทุกคนเห็น */
   private sendBag(seat: Seat): void {
-    const { fighter: { bag: { gold, potions, items }, stats }, sentBag, client } = seat;
+    const { fighter: { bag: { gold, potions, items }, stats, points }, sentBag, client } = seat;
     for (const event of seat.fighter.loot.splice(0)) if (sentBag !== undefined) client.send("loot", event);
     const amount = seat.fighter.takeHealed();
     if (amount > 0 && sentBag !== undefined) client.send("heal", { amount } satisfies HealEvent);
     if (sentBag === undefined) return;
-    if (sentBag && sentBag.gold === gold && sentBag.potions === potions && sentBag.items === items && sentBag.stats === stats) return;
-    client.send("bag", (seat.sentBag = { gold, potions, items, stats }) satisfies BagEvent);
+    if (sentBag && sentBag.gold === gold && sentBag.potions === potions && sentBag.items === items && sentBag.stats === stats && sentBag.points === points) return;
+    client.send("bag", (seat.sentBag = { gold, potions, items, stats, points }) satisfies BagEvent);
   }
 
   private copyMonsters(now: number): void {
@@ -393,7 +416,7 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
 
 /** ค่าของนักสู้ที่ส่งให้ไคลเอนต์ HP ปัดขึ้นเพื่อไม่ให้คนที่ยังรอดเห็นเป็น 0 */
 const visible = (f: Fighter) => ({
-  x: f.x, y: f.y, facing: f.facing, guarding: f.guarding, wounded: f.wounded, level: f.level, xp: f.xp, hp: Math.ceil(f.hp), maxHp: f.stats.hp, mana: Math.floor(f.mana), maxMana: f.stats.mana, dead: f.dead, job: f.savedJob ?? "",
+  x: f.x, y: f.y, facing: f.facing, guarding: f.guarding, wounded: f.wounded, level: f.level, xp: f.xp, hp: Math.ceil(f.hp), maxHp: f.stats.hp, mana: Math.floor(f.mana), maxMana: f.stats.mana, dead: f.dead, job: f.savedJob ?? "", awakens: f.awakens,
 });
 
 /** เขียนเฉพาะค่าที่เปลี่ยน เพื่อไม่ให้ Colyseus ส่งค่าเดิมซ้ำ */

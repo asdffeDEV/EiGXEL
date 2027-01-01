@@ -21,6 +21,8 @@ export const Player = schema({
   wounded: t.boolean(),
   /** ว่าง = ยังไม่เลือกอาชีพ */
   job: t.string(),
+  /** จำนวนครั้งที่ตื่นพลัง */
+  awakens: t.uint32(),
 }, "Player");
 export type Player = SchemaType<typeof Player>;
 

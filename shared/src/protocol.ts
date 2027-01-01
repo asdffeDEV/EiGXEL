@@ -1,5 +1,6 @@
 import type { Vec } from "./movement.ts";
 import type { Hit } from "./combat/damage.ts";
+import type { PointKey, Points } from "./combat/awaken.ts";
 import type { Job, ShotKind } from "./combat/jobs.ts";
 import type { Stats } from "./combat/stats.ts";
 import type { Item, ItemSlot } from "./items/items.ts";
@@ -27,15 +28,20 @@ export type FxEvent =
   | { t: "hit"; from: string; to: string; kind: Hit["kind"]; amount: number }
   | { t: "die"; id: string }
   | { t: "level"; id: string; level: number }
+  | { t: "awaken"; id: string; awakens: number }
   /** ไคลเอนต์เดินภาพกระสุนเองจนได้ shotEnd หรือสุดระยะ */
   | { t: "shot"; id: number; from: string; kind: ShotKind; x: number; y: number; angle: number }
   | { t: "shotEnd"; id: number; x: number; y: number; burst?: number }
   | { t: "area"; kind: "rain" | "ice"; x: number; y: number; radius: number; ms: number };
 /** client → server "job" เลือกได้ครั้งเดียวและเฉพาะในเมือง */
 export type JobChoice = { job: Job };
+/** client → server "awaken" ใช้ได้ที่แท่นเมื่อเลเวลเต็ม job คืออาชีพที่จะเกิดเป็น */
+export type AwakenChoice = { job: Job };
+/** client → server "points" ใช้ได้เฉพาะที่แท่น */
+export type PointAction = { do: "spend"; key: PointKey } | { do: "reset" };
 
-/** server → client "bag" ส่งเฉพาะเจ้าของ หลังไคลเอนต์ส่ง "sync" แล้วส่งอีกเมื่อมีอะไรเปลี่ยน stats รวมของที่ใส่แล้ว */
-export type BagEvent = { gold: number; potions: number; items: readonly Item[]; stats: Stats };
+/** server → client "bag" ส่งเฉพาะเจ้าของ หลังไคลเอนต์ส่ง "sync" แล้วส่งอีกเมื่อมีอะไรเปลี่ยน stats รวมของที่ใส่และการตื่นพลังแล้ว */
+export type BagEvent = { gold: number; potions: number; items: readonly Item[]; stats: Stats; points: Points };
 /** server → client "loot" ส่งเฉพาะเจ้าของ gold ติดลบคือทองที่เสียตอนตาย at คือจุดที่มอนสเตอร์ตาย sold คือชิ้นที่ขายให้เองเพราะกระเป๋าเต็ม */
 export type LootEvent = { gold: number; xp?: number; at?: Vec; item?: Item; sold?: Item };
 /** server → client "heal" ส่งเฉพาะเจ้าของ HP ที่ฟื้นจริงจากดูดเลือดและยา */

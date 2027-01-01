@@ -370,7 +370,9 @@ for i, box in enumerate([(64, 0, 96, 32), (64, 32, 96, 64), (96, 32, 128, 64), (
 credit([save(graves, "mistkeep-sa/graves.png")], "LPC Grave Markers Rework",
        ["Barbara Rivera", "Casper Nilsson", "Carlo Enrico Victoria (Nemisys)", "Tuomo Untinen (Reemax)", "ak-blanc", "Johann C", "Jordan Irwin (AntumDeluge)"],
        "https://opengameart.org/content/lpc-grave-markers-remix", SA, "ตัดเฉพาะแบบที่ใช้ และลดความสดของสี")
-credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png")], "Statues & Fountains Collection",
+# แท่นตื่นพลัง หินสีทรายลดสีให้เป็นหินเทา
+altar = ImageEnhance.Color(image(fetch(OGA + "pedestal_0.png"))).enhance(0.2)
+credit([save(image(fetch(OGA + "fountain264x64.png")), "mistkeep-sa/fountain.png"), save(altar, "mistkeep-sa/altar.png")], "Statues & Fountains Collection",
        ["Casper Nilsson", "Daniel Cook", "Rayane Félix (RayaneFLX)", "Wolthera van Hövell tot Westerflier (TheraHedwig)", "Hyptosis", "mold",
         "Zachariah Husiar (Zabin)", "Clint Bellanger"],
        "https://opengameart.org/content/statues-fountains-collection", SA, "ลดความสดของสี")

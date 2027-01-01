@@ -1,7 +1,9 @@
 import { JOBS, type Job, facingOf, jobOf } from "@mmo/shared";
 import type * as Phaser from "phaser";
 import type { PlayerView } from "../net/connection.ts";
+import { starred } from "../ui/format.ts";
 import { CAPES, appearanceOf } from "./appearance.ts";
+import { auraOf } from "./aura.ts";
 import { HealthBar } from "./bars.ts";
 import { Interpolator } from "./interpolation.ts";
 import { JOB_ART, SIDES, type Side, attackFrame, layersOf, sheetsOf } from "./jobArt.ts";
@@ -22,6 +24,7 @@ export class Avatar {
   x: number;
   y: number;
   private readonly shadow: Phaser.GameObjects.Ellipse;
+  private readonly aura: Phaser.GameObjects.Ellipse;
   private readonly guard: Phaser.GameObjects.Ellipse;
   private readonly body: Phaser.GameObjects.Container;
   private job: Job;
@@ -38,6 +41,7 @@ export class Avatar {
     this.track.push(player, now);
     [this.x, this.y] = [player.x, player.y];
     this.shadow = scene.add.ellipse(player.x, player.y, 15, 6, 0x000000, 0.35);
+    this.aura = scene.add.ellipse(player.x, player.y, 22, 10).setVisible(false);
     this.guard = scene.add.ellipse(player.x, player.y, 24, 30, 0x7fb4e6, 0.18).setStrokeStyle(1, 0xbfe0ff, 0.9).setDepth(TEXT_DEPTH - 1);
     this.body = scene.add.container(player.x, player.y);
     this.job = jobOf(player.job);
@@ -76,16 +80,19 @@ export class Avatar {
     this.pose(facing, now);
     const alpha = player.online ? 1 : 0.5;
     this.shadow.setPosition(x, y + 3).setDepth(y - 1).setAlpha(alpha);
+    const color = player.dead ? undefined : auraOf(player.awakens);
+    if (color !== undefined) this.aura.setFillStyle(color, 0.45).setStrokeStyle(1, color, 0.9);
+    this.aura.setPosition(x, y + 3).setDepth(y - 1.5).setAlpha(alpha).setVisible(color !== undefined);
     this.guard.setPosition(x, y - 9).setVisible(player.guarding && !player.dead);
     this.body.setPosition(x, y + 4).setDepth(y).setAlpha(alpha);
     const barShown = this.bar.place(x, y - 23, player.hp, player.maxHp);
-    const name = `${player.name} Lv.${player.level}`;
+    const name = `${starred(player.name, player.awakens)} Lv.${player.level}`;
     if (this.label.text !== name) this.label.setText(name);
     this.label.setPosition(x, y - (barShown ? 23 : 21)).setAlpha(alpha);
   }
 
   destroy(): void {
-    for (const part of [this.shadow, this.guard, this.body, this.label, this.bar]) part.destroy();
+    for (const part of [this.shadow, this.aura, this.guard, this.body, this.label, this.bar]) part.destroy();
   }
 
   /** สร้างชั้นภาพตามอาชีพ เรียกใหม่เมื่อเลือกอาชีพ */
