@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  BASE_STATS, BONUSES, DROP_CHANCE, type Item, JOBS, type Job, RARITIES, RARITY_ORDER, buyPrice, itemIcon, itemName, playerStats, rollDrop, rollItem, sellPrice, shopStock, withItems,
+  BASE_STATS, BONUSES, DROP_CHANCE, type Item, JOBS, type Job, RARITIES, RARITY_ORDER, buyPrice, canWear, itemIcon, itemName, playerStats, rollDrop, rollItem, rollJob, sellPrice, shopStock, withItems,
 } from "../src/index.ts";
 
 /** ตัวสุ่มมี seed ผลจึงเหมือนเดิมทุกครั้ง */
@@ -15,7 +15,7 @@ function seeded(seed: number): () => number {
 }
 let id = 0;
 const newId = () => `i${++id}`;
-const many = (count: number, level = 5) => { const random = seeded(7); return Array.from({ length: count }, () => rollItem(level, random, newId)); };
+const many = (count: number, level = 5) => { const random = seeded(7); return Array.from({ length: count }, () => rollItem(level, "sword", random, newId)); };
 
 it("สุ่ม 20,000 ชิ้นได้ความหายากใกล้ 70/22/7/1 และช่องละเท่าๆ กัน", () => {
   const items = many(20_000);
@@ -61,7 +61,7 @@ it("ค่าหลักอยู่ในช่วง 0.9-1.1 ของสู�
 
 it("ดรอปราว 12%", () => {
   const random = seeded(3);
-  const drops = Array.from({ length: 20_000 }, () => rollDrop(4, random, newId)).filter((item) => item !== undefined);
+  const drops = Array.from({ length: 20_000 }, () => rollDrop(4, "sword", random, newId)).filter((item) => item !== undefined);
   expect(Math.abs(drops.length / 20_000 - DROP_CHANCE)).toBeLessThan(0.01);
   expect(drops.every((item) => item.level === 4 && !item.on)).toBe(true);
 });
@@ -77,24 +77,24 @@ it("รวมค่าพลังเฉพาะชิ้นที่ใส่ 
 });
 
 it("ร้านขายเลเวล 1, 4, 7 ตามเลเวลผู้เล่น ราคา 100, 400, 700 ครบสามช่องและค่าคงที่", () => {
-  const levels = Array.from({ length: 10 }, (_, i) => shopStock(i + 1)[0]!.level);
+  const levels = Array.from({ length: 10 }, (_, i) => shopStock(i + 1, "sword")[0]!.level);
   expect(levels).toEqual([1, 1, 1, 4, 4, 4, 7, 7, 7, 7]);
   expect([1, 4, 7].map(buyPrice)).toEqual([100, 400, 700]);
-  expect(shopStock(5)).toEqual([
-    { slot: "weapon", level: 4, rarity: "common", stats: { atk: 7 } },
+  expect(shopStock(5, "archer")).toEqual([
+    { slot: "weapon", job: "archer", level: 4, rarity: "common", stats: { atk: 7 } },
     { slot: "armor", level: 4, rarity: "common", stats: { hp: 34, def: 5 } },
     { slot: "trinket", level: 4, rarity: "common", stats: { atk: 3 } },
   ]);
 });
 
 it("ซื้อแล้วขายคืนขาดทุนเสมอ และของหายากกว่าขายแพงกว่า", () => {
-  for (const level of [1, 4, 7]) for (const stock of shopStock(level)) expect(sellPrice(stock)).toBeLessThan(buyPrice(level));
+  for (const level of [1, 4, 7]) for (const stock of shopStock(level, "sword")) expect(sellPrice(stock)).toBeLessThan(buyPrice(level));
   expect(RARITY_ORDER.map((rarity) => sellPrice(item({ rarity })))).toEqual([40, 100, 300, 1000]);
 });
 
 it("ชื่อและไอคอนตามเลเวล ตำนานมีแบบของตัวเอง", () => {
   expect([1, 3, 5, 8].map((level) => itemName(item({ level })))).toEqual(["มีดสั้น", "ดาบโค้ง", "ดาบยาว", "ดาบใหญ่"]);
-  expect(new Set(many(3000, 8).concat(many(3000, 2), many(3000, 4), many(3000, 6)).map((drop) => itemIcon(drop))).size).toBe(13);
+  expect(new Set(many(3000, 8).concat(many(3000, 2), many(3000, 4), many(3000, 6)).map((drop) => itemIcon(drop))).size).toBe(23);
   expect(itemIcon(item({ slot: "trinket", stats: { hp: 20 } }))).not.toBe(itemIcon(item({ slot: "trinket", stats: { atk: 3 } })));
 });
 
@@ -102,7 +102,7 @@ it("ทุกคนมีฟื้นฟู 0.5% ต่อวินาที", (
   expect([BASE_STATS.hpRegen, playerStats(1).hpRegen, playerStats(10).hpRegen]).toEqual([0, 0.005, 0.005]);
 });
 
-it("อาวุธชิ้นเดียวกันชื่อและไอคอนตามอาชีพของคนถือ เกราะกับเครื่องประดับเหมือนกันทุกอาชีพ", () => {
+it("อาวุธรุ่นเก่าที่ไม่มีอาชีพ ชื่อและไอคอนตามคนถือ เกราะกับเครื่องประดับเหมือนกันทุกอาชีพ", () => {
   const names = (job: Job) => [1, 3, 5, 8].map((level) => itemName(item({ level }), job));
   expect(names("archer")).toEqual(["ธนูสั้น", "ธนูศึก", "ธนูยาว", "ธนูใหญ่"]);
   expect(names("mage")).toEqual(["ไม้เท้าตะขอ", "ไม้เท้าเพลิง", "ไม้เท้ากระดูก", "ไม้เท้าตะวัน"]);
@@ -110,4 +110,29 @@ it("อาวุธชิ้นเดียวกันชื่อและไ�
   expect(JOBS.map((job) => itemName(legend, job))).toEqual(["ดาบเสี้ยวด้ามทอง", "ธนูสายฟ้า", "ไม้เท้าพงไพร"]);
   expect(new Set(JOBS.flatMap((job) => [...[1, 3, 5, 8].map((level) => itemIcon(item({ level }), job)), itemIcon(legend, job)])).size).toBe(15);
   for (const slot of ["armor", "trinket"] as const) expect(new Set(JOBS.map((job) => itemName(item({ slot }), job))).size).toBe(1);
+});
+
+it("อาวุธที่ดรอปเป็นของอาชีพตัวเองครึ่งหนึ่ง ที่เหลือแบ่งอาชีพอื่นเท่ากัน เกราะกับเครื่องประดับไม่มีอาชีพ", () => {
+  for (const own of JOBS) {
+    const random = seeded(11);
+    const items = Array.from({ length: 20_000 }, () => rollItem(5, own, random, newId));
+    const weapons = items.filter((i) => i.slot === "weapon");
+    for (const job of JOBS) expect(Math.abs(weapons.filter((i) => i.job === job).length / weapons.length - (job === own ? 0.5 : 0.25)), `${own} ได้ ${job}`).toBeLessThan(0.02);
+    expect(items.every((i) => (i.slot === "weapon") === (i.job !== undefined))).toBe(true);
+  }
+});
+
+it("เพิ่มอาชีพใหม่แล้วโอกาสแบ่งใหม่เอง: ตัวเองครึ่งหนึ่ง อีกสี่อาชีพเท่ากัน", () => {
+  const random = seeded(5);
+  const jobs = ["sword", "archer", "mage", "priest", "thief"];
+  const got = Array.from({ length: 20_000 }, () => rollJob("priest", random, jobs));
+  for (const job of jobs) expect(Math.abs(got.filter((g) => g === job).length / got.length - (job === "priest" ? 0.5 : 0.125)), job).toBeLessThan(0.02);
+  expect(rollJob("sword", () => 0.999, ["sword"])).toBe("sword");
+});
+
+it("อาวุธมีอาชีพติดตัว: ชื่อไม่เปลี่ยนตามคนถือ และใส่ได้เฉพาะอาชีพนั้น", () => {
+  const bow = item({ job: "archer" });
+  expect(JOBS.map((job) => itemName(bow, job))).toEqual(["ธนูยาว", "ธนูยาว", "ธนูยาว"]);
+  expect(JOBS.map((job) => canWear(bow, job))).toEqual([false, true, false]);
+  expect(JOBS.every((job) => canWear(item({}), job) && canWear(item({ slot: "armor" }), job))).toBe(true);
 });

@@ -34,15 +34,15 @@ const combat = new FieldCombat(FIELD, { random });
 const wornScore = (slot: string) => { const item = bag.items.find((i) => i.on && i.slot === slot); return item ? score(item) : 0; };
 
 function wearBest(): void {
-  for (const item of bag.items) if (!item.on && score(item) > wornScore(item.slot)) bag.equip(item.id);
+  for (const item of bag.items) if (!item.on && score(item) > wornScore(item.slot)) bag.equip(item.id, "sword");
   me.refreshStats();
 }
 /** กลับเมืองเมื่อซื้อของที่ดีกว่าได้ ยาหมดและมีเงิน หรือกระเป๋าใกล้เต็ม */
 function shopTrip(): number {
-  const upgrade = () => shopStock(me.level).find((s) => score(s) > wornScore(s.slot) * 1.05 && bag.gold >= buyPrice(s.level));
+  const upgrade = () => shopStock(me.level, "sword").find((s) => score(s) > wornScore(s.slot) * 1.05 && bag.gold >= buyPrice(s.level));
   if (!upgrade() && !(bag.potions === 0 && bag.gold >= 150) && bag.items.length < 24) return 0;
   for (const item of bag.items) if (!item.on) bag.sell(item.id);
-  for (let stock = upgrade(); stock; stock = upgrade()) { bag.buyItem(stock.slot, me.level); wearBest(); }
+  for (let stock = upgrade(); stock; stock = upgrade()) { bag.buyItem(stock.slot, me.level, "sword"); wearBest(); }
   while (bag.potions < 10 && bag.gold >= 30) bag.buyPotions(1);
   Object.assign(me, { ...start, hp: me.stats.hp });
   return TOWN_TRIP_MS;

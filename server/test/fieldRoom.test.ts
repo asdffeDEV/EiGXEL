@@ -171,16 +171,17 @@ it("ใส่ของและดื่มยาผ่านข้อควา�
   const { room, accountId, token } = await enterField("nari", { hp: 20 });
   await room.leave();
   await vi.waitFor(() => expect(game.world().seats()).toHaveLength(0));
-  await give(accountId, 0, [sword]);
+  await give(accountId, 0, [sword, { ...sword, id: "bow", job: "archer", stats: { atk: 50 } }]);
   const again = await game.join(token);
   const [bags, heals] = [listen<BagEvent>(again, "bag"), listen<HealEvent>(again, "heal")];
   again.send("sync", {});
+  again.send("item", { do: "equip", id: "bow" }); // ยังเป็นนักดาบ ต้องไม่ติด
   again.send("item", { do: "equip", id: "sword" });
-  await vi.waitFor(() => expect(bags.at(-1)).toMatchObject({ items: [{ id: "sword", on: true }], stats: { atk: playerStats(1).atk + 9, haste: 0.05 } }));
+  await vi.waitFor(() => expect(bags.at(-1)).toMatchObject({ items: [{ id: "sword", on: true }, { id: "bow", on: false }], stats: { atk: playerStats(1).atk + 9, haste: 0.05 } }));
   again.send("item", { do: "drink" });
   await vi.waitFor(() => expect(bags.at(-1)!.potions).toBe(2));
   await vi.waitFor(() => expect(heals).toEqual([{ amount: 48 }]));
-  await vi.waitFor(async () => expect(await bagInDb(accountId)).toMatchObject({ potions: 2, items: [{ on: true }] }), { timeout: 1500 });
+  await vi.waitFor(async () => expect(await bagInDb(accountId)).toMatchObject({ potions: 2, items: [{ on: true }, { on: false }] }), { timeout: 1500 });
   // ต่อเน็ตกลับหรือรีเฟรชแล้วขอใหม่ได้เสมอ
   const count = bags.length;
   again.send("sync", {});

@@ -134,18 +134,18 @@ export class ZoneRoom extends Room<{ state: ZoneState }> {
       if (!seat || !action.success || !this.mayUseBag(seat)) return;
       const { fighter } = seat;
       if (action.data.do === "drink") fighter.drinkPotion(Date.now());
-      else if (fighter.bag[action.data.do](action.data.id)) fighter.refreshStats();
+      else if ((action.data.do === "equip" ? fighter.bag.equip(action.data.id, fighter.job) : fighter.bag.unequip(action.data.id))) fighter.refreshStats();
     });
     this.onMessage("shop", (client, message: unknown) => {
       const seat = this.seats.get(client.sessionId);
       const action = ShopMessage.safeParse(message);
       const { shop } = this.map;
       if (!seat || !action.success || !shop || distance(shop, seat.fighter) > GATE_RANGE || !this.mayUseBag(seat)) return;
-      const { bag, level } = seat.fighter;
+      const { bag, level, job } = seat.fighter;
       const { data } = action;
       if (data.do === "sell") bag.sell(data.id);
       else if (data.do === "sellCommon") bag.sellCommon();
-      else if (data.do === "buy") bag.buyItem(data.slot, level);
+      else if (data.do === "buy") bag.buyItem(data.slot, level, job);
       else bag.buyPotions(data.count);
     });
     this.onMessage("chat", (client, message: { text?: unknown } | null) => {

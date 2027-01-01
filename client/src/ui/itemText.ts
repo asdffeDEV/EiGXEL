@@ -1,4 +1,4 @@
-import { type Item, type Job, type LootEvent, RARITIES, type Rarity, type Stats, itemName, sellPrice } from "@mmo/shared";
+import { type Item, JOB_INFO, type Job, type LootEvent, RARITIES, type Rarity, type Stats, canWear, itemName, sellPrice } from "@mmo/shared";
 import { formatNumber } from "./format.ts";
 
 /** ข้อความของค่าพลัง ตามลำดับที่แสดง */
@@ -25,8 +25,11 @@ export function compareRows(item: Pick<Item, "stats">, worn: Pick<Item, "stats">
 
 export const statSummary = (item: Pick<Item, "stats">): string => compareRows(item, undefined).map(({ name, change }) => `${name} ${change}`).join("  ");
 
-type Named = Pick<Item, "slot" | "level" | "rarity" | "stats">;
+type Named = Pick<Item, "slot" | "job" | "level" | "rarity" | "stats">;
 export const itemTitle = (item: Named, job: Job = "sword"): string => `${itemName(item, job)} Lv.${item.level} (${RARITIES[item.rarity].name})`;
+
+/** ว่าง = ไม่ใช่อาวุธ จึงไม่ต้องบอก */
+export const ownerText = ({ slot, job }: Pick<Item, "slot" | "job">): string => (job ? `สำหรับ${JOB_INFO[job].name}` : slot === "weapon" ? "ใช้ได้ทุกอาชีพ" : "");
 
 export interface LootText { text: string; item?: Item; rarity?: Rarity }
 
@@ -42,7 +45,7 @@ export function gainText({ gold, xp = 0 }: LootEvent): { text: string; style: "x
 export function lootText({ gold, item, sold }: LootEvent, job: Job = "sword"): LootText[] {
   const lines: LootText[] = [];
   if (gold < 0) lines.push({ text: `ล้มลง เสียทอง ${formatNumber(-gold)}` });
-  if (item && item.id !== sold?.id) lines.push({ text: `ได้ ${itemTitle(item, job)}`, item, rarity: item.rarity });
+  if (item && item.id !== sold?.id) lines.push({ text: `ได้ ${itemTitle(item, job)}${canWear(item, job) ? "" : ` ${ownerText(item)}`}`, item, rarity: item.rarity });
   if (sold) lines.push({ text: `กระเป๋าเต็ม ขาย ${itemTitle(sold, job)} ได้ ${formatNumber(sellPrice(sold))} ทอง`, item: sold });
   return lines;
 }

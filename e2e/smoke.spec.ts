@@ -396,12 +396,12 @@ test("กระเป๋าไม่ขายของตำนานจาก�
   });
   const sent = () => page.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent);
   // ส่งกระเป๋าเข้าตัวรับจริงของหน้าเว็บ แทนการรอของตำนานดรอป
-  const receive = (gold: number, loose: number) => page.evaluate(([gold, loose]) => {
+  const receive = (gold: number, loose: number, job?: string) => page.evaluate(({ gold, loose, job }) => {
     const { room, stats } = (window as unknown as { __game: { room: { onMessageHandlers: { events: Record<string, ((body: unknown) => void)[]> } }; stats: unknown } }).__game;
-    const item = (id: string, on: boolean) => ({ id, slot: "weapon", level: 7, rarity: "legendary", stats: { atk: 15 }, on });
+    const item = (id: string, on: boolean) => ({ id, slot: "weapon", level: 7, rarity: "legendary", stats: { atk: 15 }, on, ...(!on && job && { job }) });
     const items = [item("worn", true), ...Array.from({ length: loose! }, (_, i) => item(`i${i}`, false))];
     for (const handler of room.onMessageHandlers.events.bag!) handler({ gold, potions: 3, items, stats });
-  }, [gold, loose]);
+  }, { gold, loose, job });
 
   await receive(900, 1);
   await bag!.locator(".cells button").first().click();
@@ -418,6 +418,13 @@ test("กระเป๋าไม่ขายของตำนานจาก�
   await page.mouse.up();
   await expect(bag!).toContainText("907 ทอง");
   expect(await sent()).toHaveLength(2);
+
+  // ธนูในกระเป๋านักดาบ: รู้ว่าเป็นของใคร ใส่ไม่ได้ แต่ขายได้
+  await receive(907, 1, "archer");
+  await expect(bag!.getByRole("button", { name: "ธนูสายฟ้า Lv.7 (ตำนาน) สำหรับนักธนู" })).toBeVisible();
+  await expect(bag!.getByText("สำหรับนักธนู", { exact: true })).toBeVisible();
+  await expect(bag!.getByRole("button", { name: "อาชีพนี้ใส่ไม่ได้" })).toBeDisabled();
+  await expect(bag!.getByRole("button", { name: /ขาย .* ทอง$/ })).toBeEnabled();
 
   await receive(907, 24);
   await expect(shop!.getByRole("button", { name: /^ซื้อ มีดสั้น/ })).toBeDisabled();

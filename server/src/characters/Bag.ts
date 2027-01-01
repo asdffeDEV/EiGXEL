@@ -1,5 +1,5 @@
 import {
-  BAG_SIZE, DEATH_GOLD_LOSS, type Item, type ItemSlot, MAX_POTIONS, POTION, buyPrice, sellPrice, shopStock,
+  BAG_SIZE, DEATH_GOLD_LOSS, type Item, type ItemSlot, type Job, MAX_POTIONS, POTION, buyPrice, canWear, sellPrice, shopStock,
 } from "@mmo/shared";
 
 const MAX_GOLD = 2_000_000_000;
@@ -43,9 +43,9 @@ export class Bag {
   }
 
   /** ใส่แทนชิ้นเดิมในช่องเดียวกัน จึงทำได้แม้กระเป๋าเต็ม */
-  equip(id: string): boolean {
+  equip(id: string, job: Job): boolean {
     const item = this.loose(id);
-    if (!item) return false;
+    if (!item || !canWear(item, job)) return false;
     this.list = this.list.map((i) => (i === item ? { ...i, on: true } : i.on && i.slot === item.slot ? { ...i, on: false } : i));
     return true;
   }
@@ -54,6 +54,12 @@ export class Bag {
     if (this.isFull || !this.list.some((i) => i.id === id && i.on)) return false;
     this.list = this.list.map((i) => (i.id === id ? { ...i, on: false } : i));
     return true;
+  }
+
+  /** ถอดชิ้นที่อาชีพนี้ใส่ไม่ได้ กระเป๋าเต็มก็เก็บเกินไว้ ของต้องไม่หาย */
+  takeOffUnfit(job: Job): void {
+    const unfit = (i: Item) => i.on && !canWear(i, job);
+    if (this.list.some(unfit)) this.list = this.list.map((i) => (unfit(i) ? { ...i, on: false } : i));
   }
 
   sell(id: string): boolean {
@@ -74,8 +80,8 @@ export class Bag {
     return total;
   }
 
-  buyItem(slot: ItemSlot, playerLevel: number): boolean {
-    const stock = shopStock(playerLevel).find((i) => i.slot === slot);
+  buyItem(slot: ItemSlot, playerLevel: number, job: Job): boolean {
+    const stock = shopStock(playerLevel, job).find((i) => i.slot === slot);
     if (!stock || this.isFull || !this.pay(buyPrice(stock.level))) return false;
     this.list = [...this.list, { ...stock, id: this.newId(), on: false }];
     return true;

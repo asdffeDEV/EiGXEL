@@ -13,7 +13,7 @@ it("ใส่ชิ้นใหม่ช่องเดิมสลับกั�
   const bag = bagOf([item("a", { on: true }), item("b"), item("c", { slot: "armor" })]);
   const before = bag.items;
   const copy = structuredClone(before);
-  expect([bag.equip("b"), bag.equip("c")]).toEqual([true, true]);
+  expect([bag.equip("b", "sword"), bag.equip("c", "sword")]).toEqual([true, true]);
   expect(bag.items.filter((i) => i.on).map((i) => i.id)).toEqual(["b", "c"]);
   expect(before).toEqual(copy);
   expect(bag.items).not.toBe(before);
@@ -22,7 +22,7 @@ it("ใส่ชิ้นใหม่ช่องเดิมสลับกั�
 it("คำสั่งที่ทำไม่ได้คืน false และไม่สร้างรายการใหม่", () => {
   const bag = bagOf([item("a", { on: true }), item("b")], 10);
   const { items } = bag;
-  expect([bag.equip("a"), bag.equip("x"), bag.unequip("b"), bag.unequip("x"), bag.sell("a"), bag.sell("x"), bag.buyItem("weapon", 1), bag.buyPotions(1), bag.takePotion()])
+  expect([bag.equip("a", "sword"), bag.equip("x", "sword"), bag.unequip("b"), bag.unequip("x"), bag.sell("a"), bag.sell("x"), bag.buyItem("weapon", 1, "sword"), bag.buyPotions(1), bag.takePotion()])
     .toEqual(Array(9).fill(false));
   expect(bag.items).toBe(items);
   expect([bag.gold, bag.potions]).toEqual([10, 0]);
@@ -40,7 +40,7 @@ it("ขายรหัสเดิมซ้ำได้ทองครั้ง�
 
 it("ซื้อของตามเลเวลผู้เล่น หักทองพอดี ทองไม่พอซื้อไม่ได้และไม่ติดลบ", () => {
   const bag = bagOf([], 799);
-  expect([bag.buyItem("armor", 5), bag.buyItem("armor", 5)]).toEqual([true, false]);
+  expect([bag.buyItem("armor", 5, "sword"), bag.buyItem("armor", 5, "sword")]).toEqual([true, false]);
   expect(bag.gold).toBe(399);
   expect(bag.items).toEqual([expect.objectContaining({ slot: "armor", level: 4, rarity: "common", on: false })]);
 });
@@ -68,7 +68,7 @@ it("กระเป๋าเต็ม: ธรรมดาขายชิ้น�
 it("กระเป๋าเต็มยังสลับของได้ แต่ถอดและซื้อไม่ได้", () => {
   const bag = full("common", [item("worn", { on: true })]);
   bag.earn(5000);
-  expect([bag.unequip("worn"), bag.buyItem("weapon", 1), bag.equip("f0")]).toEqual([false, false, true]);
+  expect([bag.unequip("worn"), bag.buyItem("weapon", 1, "sword"), bag.equip("f0", "sword")]).toEqual([false, false, true]);
   expect([loose(bag), bag.gold]).toEqual([BAG_SIZE, 5000]);
 });
 
@@ -76,4 +76,25 @@ it("ตายเสียทอง 5% ปัดลง", () => {
   const bag = bagOf([], 199);
   expect([bag.loseOnDeath(), bag.gold]).toEqual([9, 190]);
   expect(bagOf([], 19).loseOnDeath()).toBe(0);
+});
+
+it("ใส่อาวุธต่างอาชีพไม่ได้ ชิ้นเดิมยังอยู่ และร้านขายอาวุธของอาชีพผู้ซื้อ", () => {
+  const bag = bagOf([item("sword", { job: "sword", on: true }), item("bow", { job: "archer" }), item("old")], 100);
+  const { items } = bag;
+  expect(bag.equip("bow", "sword")).toBe(false);
+  expect(bag.items).toBe(items);
+  expect(bag.equip("bow", "archer")).toBe(true);
+  expect(bag.equip("old", "mage")).toBe(true);
+  expect(bag.buyItem("weapon", 1, "mage")).toBe(true);
+  expect(bag.items.at(-1)).toMatchObject({ slot: "weapon", job: "mage" });
+});
+
+it("เปลี่ยนอาชีพถอดเฉพาะอาวุธที่ใส่ไม่ได้ กระเป๋าเต็มก็ไม่หาย", () => {
+  const bag = full("common", [item("sword", { job: "sword", on: true }), item("plate", { slot: "armor", on: true })]);
+  bag.takeOffUnfit("archer");
+  expect(bag.items.filter((i) => i.on).map((i) => i.id)).toEqual(["plate"]);
+  expect([loose(bag), bag.items.length]).toEqual([BAG_SIZE + 1, BAG_SIZE + 2]);
+  const { items } = bag;
+  bag.takeOffUnfit("archer");
+  expect(bag.items).toBe(items);
 });

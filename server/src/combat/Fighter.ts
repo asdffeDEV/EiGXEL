@@ -160,6 +160,7 @@ export class Fighter {
     this.guardUntil = 0;
     this.wanted = undefined;
     this.readyAt.fill(0);
+    this.bag.takeOffUnfit(this.job);
     this.refreshStats();
     if (job && !this.dead) [this.hp, this.mana] = [this.stats.hp, this.stats.mana];
   }
